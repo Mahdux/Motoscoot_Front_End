@@ -10,6 +10,7 @@
  * a number ("En arrivage" and "Pas encore dévoilé" are left out).
  */
 import { powerCh } from './techSpecSeo.js';
+import { parseSpecNumber } from './specNumber.js';
 
 export const SCOOTER_125_PATH = '/prix/scooter-125-tunisie';
 export const SCOOTER_125_BREADCRUMB = 'Scooters 125';
@@ -58,11 +59,7 @@ export interface Scooter125Faq {
   answer: string;
 }
 
-const firstNumber = (v: unknown): number | null => {
-  const m = String(v ?? '').match(/\d+(?:[.,]\d+)?/);
-  const n = m ? parseFloat(m[0].replace(',', '.')) : NaN;
-  return Number.isFinite(n) && n > 0 ? n : null;
-};
+const firstNumber = parseSpecNumber;
 
 /** "9000", "10 900", "9 000 DT" → number; "En arrivage", "—" → null. */
 export const parseDtPrice = (v: unknown): number | null => {

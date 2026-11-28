@@ -1,3 +1,4 @@
+import { parseSpecNumber } from './specNumber.js';
 /**
  * Title and meta description of a technical sheet (/fiche-technique/<slug>).
  * Shared by the React page and the crawler prerender (api/og-prerender.ts)
@@ -31,12 +32,7 @@ const fmt = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 
  * Keeping only the digits turned "124.7 cc" into 1247; the page, the crawler
  * HTML and the JSON-LD of both must read engine size through this one rule.
  */
-export const parseSpecNumber = (v: unknown): number | null => {
-  const m = String(v ?? '').match(/\d+(?:[.,]\d+)?/);
-  if (!m) return null;
-  const n = parseFloat(m[0].replace(',', '.'));
-  return Number.isFinite(n) && n > 0 ? n : null;
-};
+export { parseSpecNumber };
 const firstNumber = parseSpecNumber;
 
 /**

@@ -1,4 +1,5 @@
 import type { TechSpec } from '../types';
+import { parseSpecNumber } from './specNumber.js';
 
 /**
  * Sorting of a brand's models on /fiches-techniques/<marque>.
@@ -28,12 +29,9 @@ export function priceValue(priceNew?: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-/** « 124.6 CC », « 399 cm³ » → 124.6, 399. */
+/** « 124.6 CC », « 124,9 cm³ », « 1 649 cc », « 1200cc » → 124.6, 124.9, 1649, 1200. */
 export function ccValue(cc?: string): number | null {
-  const m = (cc || '').match(/\d+(?:[.,]\d+)?/);
-  if (!m) return null;
-  const n = num(m[0]);
-  return Number.isFinite(n) && n > 0 ? n : null;
+  return parseSpecNumber(cc);
 }
 
 /** Power in ch: « 12.6 ch », « 9.3 kW (12.6 ch) à 8000 tr/min » → 12.6 ; « 6.5 kW » → 8.8. */
