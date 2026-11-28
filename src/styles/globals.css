@@ -345,3 +345,18 @@
 .rich-editor .tiptap [data-type="details"].is-open > button::before { content: "▾"; }
 .rich-editor .tiptap [data-type="details"] > div { flex: 1; }
 .rich-editor .tiptap [data-type="details"]:not(.is-open) > div > [data-type="detailsContent"] { display: none; }
+
+/* Reduced motion for the shared Tailwind animations (tailwind.config.js):
+   « fade-in-up » (rises 20 px) and « scale-in » (grows from 95 %) become a
+   short fade, the pulsing heart stops. Used site-wide (login window, error
+   lines under fields, cards). Outside the layers and after them, so it wins
+   over the utilities at equal specificity. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up,
+  .animate-scale-in {
+    animation-name: fade-in;
+    animation-duration: 150ms;
+    animation-timing-function: ease-out;
+  }
+  .animate-heartbeat { animation: none; }
+}
