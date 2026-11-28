@@ -10,6 +10,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { PRESS, PRESS_TEXT } from '../ui/press';
 import { ChoiceSheet } from '../search/ChoiceSheet';
 import { Input } from '../ui/Input';
 import { PasswordInput } from '../ui/PasswordInput';
@@ -460,7 +461,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
   const inputCompactClass = '!py-3 !rounded-xl';
   // The white pill under the chosen side is one element that slides; the
   // labels only change colour.
-  const segmentClass = 'relative flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-colors';
+  const segmentClass = clsx('relative flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold', PRESS);
   const segmentOn = 'text-primary-600';
   const segmentOff = 'text-gray-500 hover:text-gray-700';
 
@@ -510,7 +511,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
               onClick={handleGoogleClick}
               disabled={googleBusy}
               aria-busy={googleBusy}
-              className="flex items-center justify-center gap-2 w-full h-[52px] min-h-[52px] border border-gray-300 rounded-xl text-foreground font-bold text-[16px] font-sans hover:bg-gray-50 active:scale-[0.98] transition-[background-color,transform] disabled:opacity-70 disabled:cursor-not-allowed"
+              className={clsx('flex items-center justify-center gap-2 w-full h-[52px] min-h-[52px] border border-gray-300 rounded-xl text-foreground font-bold text-[16px] font-sans hover:bg-gray-50 disabled:opacity-70 disabled:cursor-not-allowed', PRESS)}
             >
               {googleBusy ? (
                 <>
@@ -685,7 +686,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
                       onClick={handleForgotPassword}
                       disabled={forgotLoading}
                       // 44 px tall: easy to hit with a thumb.
-                      className="shrink-0 whitespace-nowrap min-h-[44px] px-1 inline-flex items-center text-[14px] font-semibold text-primary-700 hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-md disabled:opacity-60 disabled:cursor-not-allowed"
+                      className={clsx('shrink-0 whitespace-nowrap min-h-[44px] px-1 inline-flex items-center text-[14px] font-semibold text-primary-700 hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-md disabled:opacity-60 disabled:cursor-not-allowed', PRESS_TEXT)}
                     >
                       {forgotLoading ? 'Envoi en cours…' : 'Mot de passe oublié ?'}
                     </button>
@@ -733,7 +734,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
               href="/conditions"
               target="_blank"
               rel="noopener"
-              className="font-semibold text-primary-700 underline decoration-primary-700/40 underline-offset-2 hover:decoration-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-sm"
+              className={clsx('font-semibold text-primary-700 underline decoration-primary-700/40 underline-offset-2 hover:decoration-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-sm', PRESS_TEXT)}
             >
               conditions générales d'utilisation
             </a>{' '}
@@ -749,7 +750,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
               <button
                 type="button"
                 onClick={() => setIsSignUp(!isSignUp)}
-                className="min-h-[44px] md:min-h-[24px] inline-flex items-center px-1 font-bold text-primary-700 hover:underline underline-offset-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                className={clsx('min-h-[44px] md:min-h-[24px] inline-flex items-center px-1 font-bold text-primary-700 hover:underline underline-offset-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500', PRESS_TEXT)}
               >
                 {isSignUp ? 'Se connecter' : <>S'inscrire<span className="hidden min-[420px]:inline">&nbsp;gratuitement</span></>}
               </button>
