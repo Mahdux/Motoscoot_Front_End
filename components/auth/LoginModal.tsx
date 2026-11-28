@@ -3,14 +3,10 @@ import { useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import clsx from 'clsx';
 import {
-  Mail,
-  Lock,
   ArrowRight,
   User,
-  Building2,
   Briefcase,
   AlertCircle,
-  Phone,
   Loader2,
 } from 'lucide-react';
 import { Button } from '../ui/Button';
@@ -565,7 +561,6 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
                       autoComplete="organization"
                       placeholder="Ex: Tunis Moto Shop"
                       {...field('shopName')}
-                      leftIcon={<Building2 size={18} />}
                       required
                       error={fieldErrors.shopName?.message}
                       className={inputCompactClass}
@@ -575,7 +570,6 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
                       autoComplete="name"
                       placeholder="Prénom et nom"
                       {...field('fullName')}
-                      leftIcon={<User size={18} />}
                       required
                       error={fieldErrors.fullName?.message}
                       className={inputCompactClass}
@@ -591,7 +585,6 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
                         e.target.value = cleanPhoneInput(e.target.value);
                         void phoneField.onChange(e);
                       }}
-                      leftIcon={<Phone size={18} />}
                       required
                       error={fieldErrors.phone?.message}
                       hint="Numéro tunisien — utilisé par les clients pour vous contacter."
@@ -625,7 +618,6 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
                   form.setFocus('password');
                 }}
                 placeholder="votre@email.com"
-                leftIcon={<Mail size={18} />}
                 required
                 error={fieldErrors.email?.message}
                 className={inputCompactClass}
@@ -638,7 +630,6 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
                   autoComplete={isSignUp ? 'new-password' : 'current-password'}
                   enterKeyHint={isSignUp ? 'done' : 'go'}
                   placeholder="mot de passe"
-                  leftIcon={<Lock size={18} />}
                   required
                   error={fieldErrors.password?.message}
                   // The rule is shown before typing, not only as an error.
