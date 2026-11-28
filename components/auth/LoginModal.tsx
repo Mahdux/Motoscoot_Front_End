@@ -56,6 +56,9 @@ interface LoginModalProps {
 
 type UserType = 'individual' | 'pro';
 
+/** Text fields from top to bottom (sign-up fields come first). */
+const FIELD_ORDER = ['shopName', 'fullName', 'phone', 'email', 'password'] as const;
+
 /** Next to which control an error is shown. */
 type ErrorPlace = 'google' | 'forgot' | 'form';
 
@@ -207,7 +210,6 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
   // form submission until the user actively confirms the box.
   const [notRobot, setNotRobot] = useState(false);
   const [robotError, setRobotError] = useState(false);
-  const humanCheckRef = useRef<HTMLInputElement>(null);
 
   const clerkGoogle = useClerkGoogleSignIn();
   const { addToast } = useToast();
@@ -340,9 +342,15 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
     }
   };
 
-  const focusFirstInvalid = () => {
+  // The text fields in screen order. The first one in error is found by its
+  // name, from the errors the form just returned: its red line may not be
+  // drawn yet, while the box's one already is (it would wrongly win).
+  const focusFirstInvalid = (errors?: FieldErrors<LoginFormValues>) => {
+    const name = FIELD_ORDER.find((k) => errors?.[k]);
     requestAnimationFrame(() => {
-      const first = contentRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      const first = name
+        ? contentRef.current?.querySelector<HTMLElement>(`[name="${name}"]`)
+        : contentRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
       if (!first) return;
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       first.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
@@ -366,17 +374,17 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorAt('form');
-    // The button stays active; an unticked box is said right under it and
-    // gets the focus (a greyed-out button did not say why).
-    if (!notRobot) {
-      setRobotError(true);
-      humanCheckRef.current?.focus();
-      return;
-    }
-    setRobotError(false);
-    // Invalid fields: each shows its error and the first one on screen gets
-    // the focus (and comes into view), so the visitor starts from the top.
-    void form.handleSubmit(submitValid, focusFirstInvalid)(e);
+    // Every problem is said in one go: the empty or wrong fields under each
+    // field AND « Cochez la case » under the box (the box used to be checked
+    // alone first, so the field errors only came on a second try). The
+    // button stays active. The first problem on screen gets the focus (and
+    // comes into view): a field, or the box when the fields are fine.
+    const human = notRobot;
+    setRobotError(!human);
+    void form.handleSubmit(
+      (v) => (human ? submitValid(v) : focusFirstInvalid()),
+      focusFirstInvalid,
+    )(e);
   };
 
   const handleForgotPassword = async () => {
@@ -637,7 +645,6 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
                     on the right: one row instead of a separate block. */}
                 <div className="flex items-start justify-between gap-3 -mb-1">
                   <HumanCheck
-                    ref={humanCheckRef}
                     checked={notRobot}
                     onChange={(v) => {
                       setNotRobot(v);

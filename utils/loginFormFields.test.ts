@@ -33,6 +33,6 @@ test('field errors are read with their field (shared Input and Select)', () => {
 
 test('after a failed submit, the first field in error on screen gets the focus', () => {
   assert.match(modal, /shouldFocusError: false/);
-  assert.match(modal, /form\.handleSubmit\(submitValid, focusFirstInvalid\)/);
+  assert.match(modal, /form\.handleSubmit\(\s*\(v\) => \(human \? submitValid\(v\) : focusFirstInvalid\(\)\),\s*focusFirstInvalid,\s*\)/);
   assert.match(modal, /contentRef\.current\?\.querySelector<HTMLElement>\('\[aria-invalid="true"\]'\)/);
 });
