@@ -499,7 +499,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
               {isSignUp ? 'Créer un compte' : 'Bienvenue'}
             </p>
             <p className="text-gray-500 text-[15px] font-medium">
-              {isSignUp ? 'Rejoignez la communauté moto-scoot.tn' : 'Connectez-vous pour gérer vos annonces.'}
+              {isSignUp ? 'Rejoignez la communauté Moto-Scoot.tn' : 'Connectez-vous pour gérer vos annonces.'}
             </p>
           </div>
 
@@ -590,7 +590,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
                     <Input
                       label="Nom de la boutique"
                       autoComplete="organization"
-                      placeholder="Ex: Tunis Moto Shop"
+                      placeholder={'Ex.\u00a0: Tunis Moto Shop'}
                       {...field('shopName')}
                       required
                       error={fieldErrors.shopName?.message}
@@ -660,7 +660,6 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
                   {...field('password')}
                   autoComplete={isSignUp ? 'new-password' : 'current-password'}
                   enterKeyHint={isSignUp ? 'done' : 'go'}
-                  placeholder="mot de passe"
                   required
                   error={fieldErrors.password?.message}
                   // The rule is shown before typing, not only as an error.
