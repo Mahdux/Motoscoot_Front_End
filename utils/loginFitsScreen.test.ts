@@ -25,8 +25,15 @@ test('phones: emblem, « Bienvenue » and the promise shown large; header keeps 
   assert.match(sheet, /\? 'absolute top-1\.5 right-5 z-10 flex items-center md:static md:p-0'/);
 });
 
-test('short screens drop the small logo; the split window floats its close button', () => {
-  assert.match(modal, /\[@media\(min-width:768px\)_and_\(max-height:780px\)\]:hidden/);
+test('beside the photo the small logo is dropped; the split window floats its close button', () => {
+  assert.match(modal, /\[@media\(max-height:700px\)\]:mb-2 md:hidden">/);
   assert.match(sheet, /aside \? 'relative md:absolute md:top-2 md:right-2 md:z-10' : ''/);
-  assert.match(sheet, /md:h-\[min\(800px,calc\(100dvh-48px\)\)\]/);
+  assert.match(sheet, /md:h-\[min\(880px,calc\(100dvh-32px\)\)\]/);
+});
+
+test('desktop sign-up « Particulier » fits a 900 px screen; sign-in is centred', () => {
+  // Same gaps on both screens (16 px), no 32 px gap under the switch.
+  assert.match(modal, /flex p-1 bg-gray-100 rounded-2xl mb-5 border/);
+  assert.doesNotMatch(modal, /md:space-y-5|md:mb-6 md:pb-6|md:mt-6/);
+  assert.match(modal, /className="min-h-full flex flex-col md:justify-center px-6/);
 });
