@@ -39,7 +39,7 @@ test('the sheet can hold a form, a header action and a footer', () => {
   assert.match(sheet, /role=\{listbox \? 'listbox' : undefined\}/);
   assert.match(sheet, /\{footer\}/);
   // 44 px close button, with no taller header row.
-  assert.match(sheet, /-my-2\.5 -mr-2\.5/);
+  assert.match(sheet, /: '-my-2\.5 -mr-2\.5'/);
   assert.match(sheet, /className=\{`w-11 h-11 flex items-center justify-center rounded-full/);
 });
 
