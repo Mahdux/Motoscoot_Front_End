@@ -20,7 +20,7 @@ test('Google and « Se connecter » are the same size and shape', () => {
 });
 
 test('phones: emblem, « Bienvenue » and the promise shown large; header keeps only the close', () => {
-  assert.match(modal, /<div className="text-center mb-6 \[@media\(max-height:700px\)\]:mb-3 md:text-left/);
+  assert.match(modal, /<div className=\{clsx\('text-center mb-6 \[@media\(max-height:700px\)\]:mb-3 md:text-left/);
   assert.match(modal, /w-14 h-14 rounded-2xl bg-gray-50 border border-gray-100/);
   assert.match(sheet, /\? 'absolute top-2 right-3 z-10 flex items-center md:static md:p-0'/);
 });
@@ -32,12 +32,19 @@ test('the M logo sits above « Bienvenue » on every screen (bare from 768 px); 
   assert.match(modal, /className="w-8 h-8 md:w-11 md:h-11 object-contain"/);
   assert.doesNotMatch(modal, /:mb-2 md:hidden">/);
   assert.match(sheet, /aside \? 'relative md:absolute md:top-2 md:right-2 md:z-10' : ''/);
-  assert.match(sheet, /md:h-\[min\(880px,calc\(100dvh-32px\)\)\]/);
-});
+  });
 
-test('desktop: tighter gaps, sign-up button visible on a 900 px screen; sign-in is centred', () => {
-  // Same gaps on both screens (16 px), no 32 px gap under the switch.
+test('desktop: sign-in keeps its calibrated window, sign-up gets a taller one', () => {
+  // Owner, 28 Nov 2026: sign-in and sign-up must not share one size; the
+  // sign-in window (800 px, its own gaps) was well calibrated.
+  assert.match(modal, /asideTall=\{isSignUp\}/);
+  assert.match(sheet, /asideTall \? 'md:h-\[min\(880px,calc\(100dvh-32px\)\)\]' : 'md:h-\[min\(800px,calc\(100dvh-48px\)\)\]'/);
+  // The height changes smoothly between the two (reduced motion: at once).
+  assert.match(sheet, /md:transition-\[height\] md:duration-300 md:ease-\[cubic-bezier\(0\.32,0\.72,0,1\)\] motion-reduce:transition-none/);
+  // Sign-in: its own gaps back. Sign-up: tighter gaps, 20 px under the switch.
+  assert.match(modal, /isSignUp \? 'md:mb-4 md:pb-4' : 'md:mb-6 md:pb-6'/);
+  assert.match(modal, /isSignUp \? 'md:pt-3' : 'md:mt-6 md:pt-4'/);
+  assert.equal((modal.match(/!isSignUp && 'md:space-y-5'/g) ?? []).length, 2);
   assert.match(modal, /p-1 bg-gray-100 rounded-2xl mb-5 border/);
-  assert.doesNotMatch(modal, /md:space-y-5|md:mb-6 md:pb-6|md:mt-6/);
-  assert.match(modal, /className="min-h-full flex flex-col md:justify-center px-6/);
+  assert.match(modal, /clsx\('min-h-full flex flex-col md:justify-center px-6/);
 });
