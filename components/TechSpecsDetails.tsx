@@ -20,7 +20,8 @@ import { useTechSpec, useCatalogTechSpecs } from '../hooks/useTechSpecs';
 import { capsulePrice } from '../utils/capsulePrice';
 import { techSpecsApi } from '../services/techSpecsApi';
 import SEO from './common/SEO';
-import { getOptimizedImageUrl } from '../utils/urlUtils';
+import { isOwnImage, rewriteImageHost } from '../utils/seoImagePath';
+import { slugify } from '../utils/slugify';
 import { BasePageProps, Importer, TechSpec } from '../types';
 import { Section } from './ui/Section';
 import { Button } from './ui/Button';
@@ -33,7 +34,7 @@ import AdBanner from './common/AdBanner';
 import { ListingGallery } from './listing/ListingGallery';
 import { getUrlFromState } from '../utils/urlUtils';
 import { Link } from 'react-router-dom';
-import { parseSpecNumber, parseSpecPrice, techSpecTitle, techSpecDescription, techSpecSummary, formatPowerCh, techSpecPriceBlock, TECH_SPEC_PRICE_LABEL, type TechSpecPriceBlock, similarTechSpecs, SIMILAR_MODELS_HEADING, type SimilarModelSource, techSpecProperties, techSpecShareImage, techSpecGalleryTitle, techSpecFaq, TECH_SPEC_FAQ_HEADING, techSpecVersions, VERSION_COLUMN_LABELS, type TechSpecVersionSource, techSpecPhotos } from '../utils/techSpecSeo';
+import { parseSpecPrice, techSpecTitle, techSpecDescription, techSpecSummary, formatPowerCh, techSpecPriceBlock, TECH_SPEC_PRICE_LABEL, type TechSpecPriceBlock, similarTechSpecs, SIMILAR_MODELS_HEADING, type SimilarModelSource, techSpecJsonLd, techSpecFuel, techSpecShareImage, techSpecGalleryTitle, techSpecFaq, TECH_SPEC_FAQ_HEADING, techSpecVersions, VERSION_COLUMN_LABELS, type TechSpecVersionSource, techSpecPhotos } from '../utils/techSpecSeo';
 import { PageBreadcrumb } from './ui/PageBreadcrumb';
 import { FloatingCapsule } from './ui/FloatingCapsule';
 
@@ -330,77 +331,26 @@ const TechSpecsDetails: React.FC<BasePageProps> = ({ specId, onNavigate }) => {
   }, [spec?.id]);
 
 
+  // Same JSON-LD as the crawler HTML (api/og-prerender.ts): one builder,
+  // same address, photos, description and category as written.
   const productSchema = useMemo(() => {
     if (!spec) return null;
-    const name = `${spec.brand} ${spec.model} ${spec.year}`;
-    const images = [
-      ...(spec.image ? [getOptimizedImageUrl(spec.image, 1200, 800, 80, undefined, name)] : []),
-      ...((spec.gallery || []).slice(0, 5).map((g) => getOptimizedImageUrl(g, 1200, 800, 80, undefined, name))),
-    ];
-    const price = parseSpecPrice(spec.priceNew) ?? 0;
-    const canonical = typeof window !== 'undefined'
-      ? `https://www.moto-scoot.tn${window.location.pathname}`
-      : `https://www.moto-scoot.tn/fiche-technique/${spec.id}`;
-    // Same numeric specs as the crawler JSON-LD (api/og-prerender.ts).
-    const properties = techSpecProperties({
+    const canonical = `https://www.moto-scoot.tn${getUrlFromState('tech-specs-details', { id: spec.id, specSlug: spec.slug, slug: `${spec.brand} ${spec.model}` })}`;
+    const photoSlug = [spec.brand, spec.model, spec.year].filter(Boolean).join('-');
+    const gallery = Array.from(new Set(techSpecPhotos(spec).filter(isOwnImage).map((u) => rewriteImageHost(u, photoSlug))));
+    const brandSlug = spec.brand ? slugify(spec.brand) : '';
+    return techSpecJsonLd({
+      canonical, brand: spec.brand, model: spec.model, year: spec.year,
+      category: spec.categoryLabel || spec.category,
+      description: techSpecDescription({ brand: spec.brand, model: spec.model, category: spec.category, price: spec.priceNew, cc: spec.engine?.cc, power: spec.engine?.power, weight: spec.dimensions?.weight }),
+      images: gallery.length ? gallery : (shareImage ? [rewriteImageHost(shareImage, photoSlug)] : []),
+      brandLogo: spec.brandLogo ? rewriteImageHost(spec.brandLogo, brandSlug ? `${brandSlug}-logo` : '') : undefined,
+      price: spec.priceNew, engineType: spec.engine?.type,
       cc: spec.engine?.cc, power: spec.engine?.power, torque: spec.engine?.torque, topSpeed: spec.topSpeed,
       consumption: spec.consumption, weight: spec.dimensions?.weight, tank: spec.dimensions?.tank,
+      importerName: spec.importer?.name, importerCity: spec.importer?.city,
     });
-    const description = `Fiche technique complète ${name}. Moteur ${spec.engine?.cc || 'N/A'}, puissance ${spec.engine?.power || 'N/A'}${price ? `, prix neuf ${price.toLocaleString('fr-FR')} DT en Tunisie` : ''}.`;
-
-    // Emit Product + Offer when we have a valid price (Google requires
-    // offers / review / aggregateRating on Product). Otherwise downgrade
-    // to Vehicle to keep the structured-data check green.
-    if (price > 0) {
-      return {
-        "@context": "https://schema.org/",
-        "@type": "Product",
-        name,
-        description,
-        image: images,
-        sku: `MS-${spec.id}`,
-        // The model name, not a manufacturer part number (mpn).
-        model: spec.model,
-        category: (spec as any).category || 'Motorcycle',
-        brand: { "@type": "Brand", "name": spec.brand },
-        url: canonical,
-        offers: {
-          "@type": "Offer",
-          priceCurrency: "TND",
-          price,
-          // Catalogue price of the new model, as in api/og-prerender.ts:
-          // Moto-Scoot.tn does not sell it (no seller, stock or validity date).
-          itemCondition: "https://schema.org/NewCondition",
-          url: canonical,
-        },
-        ...(properties.length ? { additionalProperty: properties } : {}),
-      };
-    }
-    return {
-      "@context": "https://schema.org/",
-      "@type": "Vehicle",
-      name,
-      description,
-      image: images,
-      url: canonical,
-      brand: { "@type": "Brand", "name": spec.brand },
-      manufacturer: { "@type": "Organization", "name": spec.brand },
-      model: spec.model,
-      vehicleModelDate: spec.year,
-      bodyType: (spec as any).category || 'Motorcycle',
-      fuelType: 'Petrol',
-      ...(spec.engine?.cc ? {
-        vehicleEngine: {
-          "@type": "EngineSpecification",
-          engineDisplacement: {
-            "@type": "QuantitativeValue",
-            value: parseSpecNumber(spec.engine.cc) ?? undefined,
-            unitCode: "CMQ",
-          },
-        },
-      } : {}),
-    };
-  }, [spec]);
+  }, [spec, shareImage]);
 
 
   const handleBack = useCallback(() => {
@@ -631,6 +581,7 @@ const TechSpecsDetails: React.FC<BasePageProps> = ({ specId, onNavigate }) => {
                 <div className="px-6 md:px-8 pb-6 md:pb-8 divide-y divide-transparent">
                   <SpecGroup title="Motorisation">                   
                     <SpecRow label="Type moteur" value={spec.engine.type} />
+                    <SpecRow label="Carburant" value={techSpecFuel(spec.engine.type)} />
                     <SpecRow label="Cylindrée" value={spec.engine.cc} />
                     <SpecRow label="Puissance max" value={spec.engine.power} />
                     <SpecRow label="Couple max" value={spec.engine.torque} />

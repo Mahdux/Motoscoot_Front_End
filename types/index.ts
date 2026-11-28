@@ -295,6 +295,8 @@ export interface TechSpec {
   importerId?: string | null;
   /** Category as typed in the admin ("Maxi Scooter"); `category` is the filter bucket. */
   categoryLabel?: string;
+  /** Brand logo sent with the sheet, when the brand has one (JSON-LD Brand.logo). */
+  brandLogo?: string;
   /** ISO date of the last update (month the new price was checked). */
   updatedAt?: string;
 }
