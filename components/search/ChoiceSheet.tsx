@@ -368,7 +368,7 @@ export const ChoiceSheet: React.FC<ChoiceSheetProps> = ({ open, label, onClose, 
         className={`ms-sheet outline-none bg-card w-full rounded-t-2xl max-h-[85dvh] pb-[env(safe-area-inset-bottom,0px)] flex flex-col shadow-2xl ${
           aside
             // Split window: picture card inset on the left, form on the right.
-            ? `md:w-[calc(100%-48px)] md:max-w-[1000px] md:max-h-none md:h-[min(800px,calc(100dvh-48px))] md:rounded-[28px] md:flex-row md:p-3 ${large ? 'max-md:!max-h-[calc(100dvh-12px)]' : tall ? 'h-[85dvh]' : ''}`
+            ? `md:w-[calc(100%-48px)] md:max-w-[1000px] md:max-h-none md:h-[min(880px,calc(100dvh-32px))] md:rounded-[28px] md:flex-row md:p-3 ${large ? 'max-md:!max-h-[calc(100dvh-12px)]' : tall ? 'h-[85dvh]' : ''}`
             : `md:max-w-md md:rounded-2xl ${tall ? 'h-[85dvh] md:h-auto' : ''}`
         }`}
         onClick={(e) => e.stopPropagation()}

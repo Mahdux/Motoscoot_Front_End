@@ -25,8 +25,19 @@ test('phones: emblem, « Bienvenue » and the promise shown large; header keeps 
   assert.match(sheet, /\? 'absolute top-1\.5 right-5 z-10 flex items-center md:static md:p-0'/);
 });
 
-test('short screens drop the small logo; the split window floats its close button', () => {
-  assert.match(modal, /\[@media\(min-width:768px\)_and_\(max-height:780px\)\]:hidden/);
+test('the M logo sits above « Bienvenue » on every screen (bare from 768 px); the split window floats its close button', () => {
+  // Owner, 28 Nov 2026: the logo comes back on tablet and desktop, without
+  // the grey tile and a little bigger (44 px mark; phones: 32 px in a tile).
+  assert.match(modal, /md:mb-4 md:w-auto md:h-auto md:rounded-none md:bg-transparent md:border-0 md:overflow-visible">/);
+  assert.match(modal, /className="w-8 h-8 md:w-11 md:h-11 object-contain"/);
+  assert.doesNotMatch(modal, /:mb-2 md:hidden">/);
   assert.match(sheet, /aside \? 'relative md:absolute md:top-2 md:right-2 md:z-10' : ''/);
-  assert.match(sheet, /md:h-\[min\(800px,calc\(100dvh-48px\)\)\]/);
+  assert.match(sheet, /md:h-\[min\(880px,calc\(100dvh-32px\)\)\]/);
+});
+
+test('desktop: tighter gaps, sign-up button visible on a 900 px screen; sign-in is centred', () => {
+  // Same gaps on both screens (16 px), no 32 px gap under the switch.
+  assert.match(modal, /flex p-1 bg-gray-100 rounded-2xl mb-5 border/);
+  assert.doesNotMatch(modal, /md:space-y-5|md:mb-6 md:pb-6|md:mt-6/);
+  assert.match(modal, /className="min-h-full flex flex-col md:justify-center px-6/);
 });
