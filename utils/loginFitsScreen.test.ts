@@ -33,7 +33,7 @@ test('beside the photo the small logo is dropped; the split window floats its cl
 
 test('desktop sign-up « Particulier » fits a 900 px screen; sign-in is centred', () => {
   // Same gaps on both screens (16 px), no 32 px gap under the switch.
-  assert.match(modal, /flex p-1 bg-gray-100 rounded-2xl mb-5 border/);
+  assert.match(modal, /p-1 bg-gray-100 rounded-2xl mb-5 border/);
   assert.doesNotMatch(modal, /md:space-y-5|md:mb-6 md:pb-6|md:mt-6/);
   assert.match(modal, /className="min-h-full flex flex-col md:justify-center px-6/);
 });

@@ -66,6 +66,23 @@ const ErrorNote: React.FC<{ message: string; className?: string }> = ({ message,
   </div>
 );
 
+/**
+ * The new screen fades in when it replaces the old one (sign-in ↔ sign-up,
+ * Particulier ↔ Professionnel) instead of a hard cut. Opacity only: it is
+ * also the reduced-motion version. Not on the window's first frame (the
+ * sheet has its own entrance). The elements stay mounted: typed values and
+ * focus are kept.
+ */
+const FADE_MS = 180;
+function useFadeOnChange(ref: React.RefObject<HTMLElement | null>, key: string) {
+  const previous = useRef(key);
+  useEffect(() => {
+    if (previous.current === key) return;
+    previous.current = key;
+    ref.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: 'ease-out' });
+  }, [ref, key]);
+}
+
 /** How long a Google tap waits for Clerk to finish loading. */
 const GOOGLE_WAIT_MS = 15000;
 
@@ -179,6 +196,9 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
     if (scroller) scroller.scrollTop = 0;
   }, [isSignUp, isOpen]);
   const [userType, setUserType] = useState<UserType>('individual');
+  const accountFieldsRef = useRef<HTMLDivElement>(null);
+  useFadeOnChange(contentRef, isSignUp ? 'signup' : 'login');
+  useFadeOnChange(accountFieldsRef, userType);
 
   // Text fields: react-hook-form + the rules in utils/loginFormSchema.ts.
   // Each field is checked when the visitor leaves it, then as they correct
@@ -438,8 +458,10 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
   };
 
   const inputCompactClass = '!py-3 !rounded-xl';
-  const segmentClass = 'flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-all';
-  const segmentOn = 'bg-card text-primary-600 border border-gray-200 shadow-sm';
+  // The white pill under the chosen side is one element that slides; the
+  // labels only change colour.
+  const segmentClass = 'relative flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-colors';
+  const segmentOn = 'text-primary-600';
   const segmentOff = 'text-gray-500 hover:text-gray-700';
 
   return (
@@ -510,21 +532,31 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
           </div>
 
           {isSignUp && (
-            <div className="flex p-1 bg-gray-100 rounded-2xl mb-5 border border-gray-200">
+            // The white pill slides from one choice to the other (a CSS
+            // transition: grabbed mid-way by a second tap, it turns back from
+            // where it is). Reduced motion: it jumps.
+            <div className="relative grid grid-cols-2 p-1 bg-gray-100 rounded-2xl mb-5 border border-gray-200">
+              <span
+                aria-hidden="true"
+                className="absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-xl bg-card border border-gray-200 shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
+                style={{ transform: userType === 'pro' ? 'translateX(100%)' : undefined }}
+              />
               <button
                 type="button"
+                aria-pressed={userType === 'individual'}
                 onClick={() => setUserType('individual')}
                 className={clsx(segmentClass, userType === 'individual' ? segmentOn : segmentOff)}
               >
-                <User size={16} />
+                <User size={16} aria-hidden="true" />
                 Particulier
               </button>
               <button
                 type="button"
+                aria-pressed={userType === 'pro'}
                 onClick={() => setUserType('pro')}
                 className={clsx(segmentClass, userType === 'pro' ? segmentOn : segmentOff)}
               >
-                <Briefcase size={16} />
+                <Briefcase size={16} aria-hidden="true" />
                 Professionnel
               </button>
             </div>
@@ -534,7 +566,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
               instead of the browser's bubbles. */}
           <form onSubmit={handleSubmit} noValidate className="space-y-4 [@media(max-height:700px)]:space-y-3">
             {isSignUp && (
-              <div className="space-y-4 animate-scale-in">
+              <div ref={accountFieldsRef} className="space-y-4">
                 {userType === 'individual' ? (
                   <>
                     {/* « Particulier »: just a name here. Phone and governorate
