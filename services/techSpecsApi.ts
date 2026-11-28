@@ -179,6 +179,7 @@ export function mapBackendTechSpec(b: BackendTechSpec): TechSpec {
     normLogo: b.norm_logo,
     importer: b.importer || null,
     categoryLabel: b.category || undefined,
+    brandLogo: (b as any).brand_logo || (b as any).logo || (b as any).logo_url || undefined,
     updatedAt: (b as any).updated_at || undefined,
     importerId: b.importer_id ?? (b.importer ? b.importer.id : null) ?? null,
   };

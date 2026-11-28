@@ -292,6 +292,102 @@ export function techSpecProperties(s: TechSpecPropertyInput): Array<Record<strin
   ].filter((r): r is NonNullable<typeof r> => r !== null);
 }
 
+export interface TechSpecJsonLdInput extends TechSpecPropertyInput {
+  /** Canonical address of the sheet (absolute). */
+  canonical: string;
+  id?: unknown;
+  brand?: string | null;
+  model?: string | null;
+  year?: unknown;
+  /** Type de moto as written in the sheet (« Supersport », « Maxi-scooter »). */
+  category?: string | null;
+  description: string;
+  images: string[];
+  brandLogo?: string | null;
+  /** New price, as typed in the admin (« 9 000 DT ») or a number. */
+  price?: unknown;
+  /** Engine description (« Monocylindre, 4 temps, refroidissement liquide »). */
+  engineType?: string | null;
+  importerName?: string | null;
+  importerCity?: string | null;
+}
+
+const qv = (value: number | null, unitCode: string, unitText?: string, key: 'value' | 'maxValue' = 'value') =>
+  value === null ? undefined : { '@type': 'QuantitativeValue', [key]: value, unitCode, ...(unitText ? { unitText } : {}) };
+
+/** Drops undefined, null, '' and empty objects, so no property is sent empty. */
+function compact<T extends Record<string, unknown>>(o: T): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) =>
+    v !== undefined && v !== null && v !== '' && !(typeof v === 'object' && !Array.isArray(v) && Object.keys(v as object).length === 0)));
+}
+
+/**
+ * JSON-LD of a technical sheet, the one builder for the React page and the
+ * crawler HTML (api/og-prerender.ts), so both send Google the same entity.
+ *
+ * - With a price: ["Product", "Motorcycle"]: a Product for the product
+ *   snippet (name, image, offers), a Motorcycle (schema.org Vehicle) for the
+ *   engine, speed, tank and consumption as real properties. Without a price:
+ *   Motorcycle only (Google requires offers, review or aggregateRating on a
+ *   Product, and none is invented).
+ * - The Offer is the importer's catalogue price of the new model: the
+ *   importer is the seller when the sheet names one; no stock status or
+ *   validity date, which nobody states.
+ * - Units are UN/CEFACT codes: CMQ cm³, N12 ch (metric horsepower), NU N·m,
+ *   KMH km/h, KGM kg, LTR litres.
+ */
+export function techSpecJsonLd(s: TechSpecJsonLdInput): Record<string, unknown> {
+  const price = parseSpecPrice(s.price);
+  const name = [s.brand, s.model, s.year].filter((v) => v !== null && v !== undefined && v !== '').join(' ');
+  const category = s.category ? String(s.category).replace(/\s+/g, ' ').trim() : '';
+  const properties = techSpecProperties(s);
+  const engine = compact({
+    engineType: s.engineType ? String(s.engineType).trim() : undefined,
+    engineDisplacement: qv(firstNumber(s.cc), 'CMQ', 'cm³'),
+    enginePower: qv(powerCh(s.power), 'N12', 'ch'),
+    torque: qv(firstNumber(s.torque), 'NU', 'Nm'),
+  });
+  const seller = s.importerName
+    ? compact({
+      '@type': 'Organization',
+      name: s.importerName,
+      address: s.importerCity ? { '@type': 'PostalAddress', addressLocality: s.importerCity, addressCountry: 'TN' } : undefined,
+    })
+    : undefined;
+  return compact({
+    '@context': 'https://schema.org',
+    '@type': price ? ['Product', 'Motorcycle'] : 'Motorcycle',
+    '@id': `${s.canonical}#fiche`,
+    name,
+    description: s.description,
+    image: s.images.length ? s.images : undefined,
+    url: s.canonical,
+    sku: s.id ? `MS-${s.id}` : undefined,
+    brand: s.brand ? compact({ '@type': 'Brand', name: s.brand, logo: s.brandLogo || undefined }) : undefined,
+    manufacturer: s.brand ? { '@type': 'Organization', name: s.brand } : undefined,
+    // The model name, not a manufacturer part number (mpn).
+    model: s.model || undefined,
+    category: category || undefined,
+    bodyType: category || undefined,
+    vehicleModelDate: s.year ? String(s.year) : undefined,
+    vehicleEngine: Object.keys(engine).length ? { '@type': 'EngineSpecification', ...engine } : undefined,
+    speed: qv(firstNumber(s.topSpeed), 'KMH', 'km/h', 'maxValue'),
+    weight: qv(firstNumber(s.weight), 'KGM', 'kg'),
+    fuelCapacity: qv(firstNumber(s.tank), 'LTR', 'L'),
+    fuelConsumption: firstNumber(s.consumption) === null ? undefined
+      : { '@type': 'QuantitativeValue', value: firstNumber(s.consumption), unitText: 'L/100 km' },
+    offers: price ? compact({
+      '@type': 'Offer',
+      price,
+      priceCurrency: 'TND',
+      itemCondition: 'https://schema.org/NewCondition',
+      url: s.canonical,
+      seller,
+    }) : undefined,
+    additionalProperty: properties.length ? properties : undefined,
+  });
+}
+
 /**
  * Picture of a technical sheet when it is shared (og:image, twitter:image and
  * the share window): the first photo of the sheet's own gallery, the one the

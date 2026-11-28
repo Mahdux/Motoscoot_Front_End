@@ -20,7 +20,7 @@
 import { renderWithApp, scriptSafeJson, detailIdentifier } from '../utils/detailHtml.js';
 import { verifiedReviewMarkup } from '../utils/reviewUtils.js';
 import { GARAGES_PUBLIC, GARAGES_ROBOTS } from '../config/features.js';
-import { parseSpecNumber, parseSpecPrice, techSpecTitle, techSpecDescription, techSpecSummary, techSpecPriceBlock, TECH_SPEC_PRICE_LABEL, similarTechSpecs, SIMILAR_MODELS_HEADING, type SimilarModel, techSpecProperties, techSpecShareImage, techSpecGalleryTitle, techSpecFaq, TECH_SPEC_FAQ_HEADING, techSpecVersions, VERSION_COLUMN_LABELS, type TechSpecVersions, type TechSpecVersionSource, techSpecPhotos } from '../utils/techSpecSeo.js';
+import { parseSpecNumber, parseSpecPrice, techSpecTitle, techSpecDescription, techSpecSummary, techSpecPriceBlock, TECH_SPEC_PRICE_LABEL, similarTechSpecs, SIMILAR_MODELS_HEADING, type SimilarModel, techSpecProperties, techSpecJsonLd, techSpecShareImage, techSpecGalleryTitle, techSpecFaq, TECH_SPEC_FAQ_HEADING, techSpecVersions, VERSION_COLUMN_LABELS, type TechSpecVersions, type TechSpecVersionSource, techSpecPhotos } from '../utils/techSpecSeo.js';
 import { galleryImageUrl, galleryPhotoAlt, isOwnImage, rewriteImageHost } from '../utils/seoImagePath.js';
 import { slugify } from '../utils/slugify.js';
 import { brandPageH1, brandSummaryText } from '../utils/techSpecBrandHeading.js';
@@ -219,71 +219,21 @@ function buildJsonLd(kind: Kind, d: Doc | null, canonical: string, image: string
     };
   }
   if (kind === 'fiche-technique') {
-    const price = parsePrice(d.price_new);
-    const name = [d.brand, d.model, d.year].filter(Boolean).join(' ') || title;
     // The same photos as the page, in the same order (techSpecPhotos), served
     // by the site: the card image used to come first and the 6th photo was cut.
     const gallery = Array.from(new Set(techSpecPhotos(d).filter(isOwnImage).map((u) => rewriteImageHost(u, pickSlug(kind, d)))));
     const brandSlug = d.brand ? slugify(d.brand) : '';
     const brandLogoRaw = d.brand_logo || d.logo || d.logo_url || '';
     const brandLogo = brandLogoRaw ? rewriteImageHost(brandLogoRaw, brandSlug ? `${brandSlug}-logo` : '') : '';
-    const brandNode = d.brand
-      ? { '@type': 'Brand', name: d.brand, ...(brandLogo ? { logo: brandLogo } : {}) }
-      : undefined;
-    const engineDisplacement = parseCc(d.engine?.cc);
-    const properties = techSpecProperties({
+    // One builder for the page and this HTML (utils/techSpecSeo.ts).
+    return techSpecJsonLd({
+      canonical, id: d.id, brand: d.brand, model: d.model, year: d.year,
+      category: d.category, description, images: gallery.length ? gallery : [image],
+      brandLogo: brandLogo || undefined, price: d.price_new, engineType: d.engine?.type,
       cc: d.engine?.cc, power: d.engine?.power, torque: d.engine?.torque, topSpeed: d.top_speed,
       consumption: d.consumption, weight: d.dimensions?.weight, tank: d.dimensions?.tank,
+      importerName: d.importer?.name, importerCity: d.importer?.city,
     });
-
-    // Google requires Product to expose offers/review/aggregateRating.
-    // When we know the price we emit a valid Offer; otherwise we fall back
-    // to a Vehicle entity (no such requirement) to avoid validator errors.
-    // The Offer is the catalogue price of the new model: Moto-Scoot.tn does not
-    // sell it, so no seller, stock status or invented validity date.
-    if (price) {
-      return {
-        '@context': 'https://schema.org',
-        '@type': 'Product',
-        name,
-        description,
-        image: gallery.length ? gallery : [image],
-        sku: d.id ? `MS-${d.id}` : undefined,
-        // The model name, not a manufacturer part number (mpn).
-        model: d.model || undefined,
-        category: d.category || 'Motorcycle',
-        brand: brandNode,
-        url: canonical,
-        offers: {
-          '@type': 'Offer',
-          priceCurrency: 'TND',
-          price,
-          itemCondition: 'https://schema.org/NewCondition',
-          url: canonical,
-        },
-        ...(properties.length ? { additionalProperty: properties } : {}),
-      };
-    }
-    return {
-      '@context': 'https://schema.org',
-      '@type': 'Vehicle',
-      name,
-      description,
-      image: gallery.length ? gallery : [image],
-      url: canonical,
-      brand: brandNode,
-      manufacturer: d.brand ? { '@type': 'Organization', name: d.brand } : undefined,
-      model: d.model || undefined,
-      vehicleModelDate: d.year || undefined,
-      bodyType: d.category || 'Motorcycle',
-      fuelType: 'Petrol',
-      ...(engineDisplacement ? {
-        vehicleEngine: {
-          '@type': 'EngineSpecification',
-          engineDisplacement: { '@type': 'QuantitativeValue', value: engineDisplacement, unitCode: 'CMQ' },
-        },
-      } : {}),
-    };
   }
   if (kind === 'garage') {
     if (!GARAGES_PUBLIC) return null;

@@ -17,7 +17,10 @@ test('engine size: "124.7 cc" is 124.7, never 1247', () => {
 test('the crawler HTML and the page read engine size through the same rule', () => {
   assert.equal(parseCc, parseSpecNumber);
   const page = readFileSync(new URL('../components/TechSpecsDetails.tsx', import.meta.url), 'utf8');
-  assert.match(page, /engineDisplacement:[\s\S]{0,80}value: parseSpecNumber\(spec\.engine\.cc\)/);
+  // Both build their JSON-LD with techSpecJsonLd (utils/techSpecSeo.ts).
+  const server = readFileSync(new URL('../api/og-prerender.ts', import.meta.url), 'utf8');
+  assert.match(page, /return techSpecJsonLd\(\{/);
+  assert.match(server, /return techSpecJsonLd\(\{/);
   assert.doesNotMatch(page, /engine\.cc\)\.replace\(\/\[\^\\d\]\/g/);
 });
 
@@ -36,7 +39,10 @@ test('new price: one rule for every way the admin types it', () => {
 test('the page, the crawler HTML and the SEO texts read the price through that rule', () => {
   const page = readFileSync(new URL('../components/TechSpecsDetails.tsx', import.meta.url), 'utf8');
   const server = readFileSync(new URL('../api/og-prerender.ts', import.meta.url), 'utf8');
-  assert.equal((page.match(/parseSpecPrice\(spec\.priceNew\)/g) || []).length, 2);
+  assert.equal((page.match(/parseSpecPrice\(spec\.priceNew\)/g) || []).length, 1);
+  // The JSON-LD price is read in the shared builder, by the same rule.
+  const seo = readFileSync(new URL('./techSpecSeo.ts', import.meta.url), 'utf8');
+  assert.match(seo, /export function techSpecJsonLd[\s\S]{0,200}const price = parseSpecPrice\(s\.price\);/);
   assert.match(server, /const parsePrice = parseSpecPrice;/);
   assert.doesNotMatch(page, /priceNew \|\| ''\)\.replace\(\/\[\^\\d\]\/g/);
 });

@@ -342,7 +342,7 @@ test('sheet Product JSON-LD: model (not mpn) and numeric spec properties with un
     const result = responseCapture();
     await detailHandler({ query: { kind: 'fiche-technique', slugid: 'sym-adx-300' }, appShell: '<html><head></head><body><div id="root"></div></body></html>' }, result);
     const product = [...result.body.matchAll(/<script[^>]*application\/ld\+json[^>]*>(.*?)<\/script>/gs)]
-      .map((m) => JSON.parse(m[1])).find((j) => j['@type'] === 'Product');
+      .map((m) => JSON.parse(m[1])).find((j) => [].concat(j['@type']).includes('Product' as never));
     assert.ok(product, 'Product JSON-LD present');
     assert.equal('mpn' in product, false, 'the model name is not a manufacturer part number');
     assert.equal(product.model, 'ADX 300');
