@@ -467,7 +467,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
           {/* Emblem, title and promise. Phones: centred under the grabber.
               Tablet / desktop: left-aligned above a rule, beside the photo. */}
           <div className="text-center mb-6 [@media(max-height:700px)]:mb-3 md:text-left md:mb-4 md:pb-4 md:border-b md:border-gray-100">
-            <div className="inline-flex items-center justify-center overflow-hidden mb-3 w-14 h-14 rounded-2xl bg-gray-50 border border-gray-100 [@media(max-height:700px)]:w-11 [@media(max-height:700px)]:h-11 [@media(max-height:700px)]:mb-2 md:hidden">
+            <div className="inline-flex items-center justify-center overflow-hidden mb-3 w-14 h-14 rounded-2xl bg-gray-50 border border-gray-100 [@media(max-height:700px)]:w-11 [@media(max-height:700px)]:h-11 [@media(max-height:700px)]:mb-2 md:mb-4">
               <img
                 src="https://www.moto-scoot.tn/site-logo/embleme_logo.svg"
                 className="w-8 h-8 object-contain"
