@@ -370,6 +370,9 @@ export function techSpecJsonLd(s: TechSpecJsonLdInput): Record<string, unknown> 
     category: category || undefined,
     bodyType: category || undefined,
     vehicleModelDate: s.year ? String(s.year) : undefined,
+    // Every sheet of the catalogue is a petrol engine (28 Nov 2026: none
+    // electric); « électrique » in the engine description switches it.
+    fuelType: /lectri/i.test(String(s.engineType ?? '')) ? 'Électrique' : 'Essence sans plomb',
     vehicleEngine: Object.keys(engine).length ? { '@type': 'EngineSpecification', ...engine } : undefined,
     speed: qv(firstNumber(s.topSpeed), 'KMH', 'km/h', 'maxValue'),
     weight: qv(firstNumber(s.weight), 'KGM', 'kg'),

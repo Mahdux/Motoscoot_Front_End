@@ -27,6 +27,13 @@ test('with a price: Product (snippet) and Motorcycle (vehicle specs) in one enti
   assert.equal(ld.bodyType, 'Scooter');
 });
 
+test('fuel: « Essence sans plomb », « Électrique » when the engine says so; no stock status', () => {
+  assert.equal((techSpecJsonLd(base) as any).fuelType, 'Essence sans plomb');
+  assert.equal((techSpecJsonLd({ ...base, price: 'Sur demande' }) as any).fuelType, 'Essence sans plomb');
+  assert.equal((techSpecJsonLd({ ...base, engineType: 'Moteur électrique brushless' }) as any).fuelType, 'Électrique');
+  assert.equal((techSpecJsonLd(base) as any).offers.availability, undefined);
+});
+
 test('engine and measures with UN/CEFACT units', () => {
   const ld = techSpecJsonLd(base) as any;
   assert.deepEqual(ld.vehicleEngine, {
