@@ -25,9 +25,21 @@ test('it sits on the « Mot de passe oublié ? » row', () => {
   assert.match(modal, /<HumanCheck[\s\S]{0,1200}'Mot de passe oublié \?'/);
 });
 
-test('the button stays active; an unticked box is said under it and focused', () => {
+test('the button stays active; an unticked box is said under it', () => {
   assert.match(modal, /disabled=\{loading\}/);
   assert.doesNotMatch(modal, /disabled=\{loading \|\| !notRobot\}/);
-  assert.match(modal, /setRobotError\(true\);\s*humanCheckRef\.current\?\.focus\(\);/);
   assert.match(modal, /'Cochez la case pour continuer\.'/);
+});
+
+test('one send shows every problem: field errors and the box together', () => {
+  // The box no longer stops the check of the fields (two rounds of errors).
+  assert.doesNotMatch(modal, /if \(!notRobot\) \{[\s\S]{0,120}return;/);
+  assert.match(modal, /setRobotError\(!human\);\s*void form\.handleSubmit\(/);
+  // Fields fine but box unticked: nothing is sent, the box gets the focus.
+  assert.match(modal, /\(v\) => \(human \? submitValid\(v\) : focusFirstInvalid\(\)\)/);
+  // A field in error wins over the box (found by name, in screen order);
+  // the box is found by aria-invalid when the fields are fine.
+  assert.match(modal, /const FIELD_ORDER = \['shopName', 'fullName', 'phone', 'email', 'password'\] as const;/);
+  assert.match(modal, /const name = FIELD_ORDER\.find\(\(k\) => errors\?\.\[k\]\);/);
+  assert.match(check, /aria-invalid=\{error \? true : undefined\}/);
 });
