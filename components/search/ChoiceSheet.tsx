@@ -408,7 +408,9 @@ export const ChoiceSheet: React.FC<ChoiceSheetProps> = ({ open, label, onClose, 
                 type="button"
                 onClick={onClose}
                 aria-label="Fermer"
-                className="w-11 h-11 flex items-center justify-center rounded-full text-gray-500 hover:text-gray-900 hover:bg-gray-100 active:bg-gray-100 transition-colors"
+                // Split window: the button floats over the content, so it
+                // sits on a frosted disc that stays readable over text.
+                className={`w-11 h-11 flex items-center justify-center rounded-full text-gray-500 hover:text-gray-900 hover:bg-gray-100 active:bg-gray-100 transition-colors ${aside ? 'bg-card/80 backdrop-blur-md' : ''}`}
               >
                 <X size={20} />
               </button>
@@ -440,7 +442,14 @@ export const ChoiceSheet: React.FC<ChoiceSheetProps> = ({ open, label, onClose, 
             scrolls: an error that makes the content longer no longer pops a
             scrollbar in and shifts the whole column sideways. (Phones and
             Mac trackpads draw scrollbars over the content: no change.) */}
-        <div ref={listRef} role={listbox ? 'listbox' : undefined} aria-label={listbox ? label : undefined} className={`flex-1 overflow-y-auto overscroll-contain py-2 md:[scrollbar-gutter:stable] ${aside ? 'md:py-0' : ''}`}>
+        {/* Split window: no header line, so once the content has scrolled
+            its top edge fades out under the close button (ms-sheet-edge),
+            instead of text sliding sharply under it. */}
+        <div ref={listRef} role={listbox ? 'listbox' : undefined}
+          aria-label={listbox ? label : undefined}
+          onScroll={aside ? (e) => e.currentTarget.toggleAttribute('data-scrolled', e.currentTarget.scrollTop > 0) : undefined}
+          className={`flex-1 overflow-y-auto overscroll-contain py-2 md:[scrollbar-gutter:stable] ${aside ? 'ms-sheet-edge md:py-0' : ''}`}
+        >
           {children}
         </div>
         {footer}
