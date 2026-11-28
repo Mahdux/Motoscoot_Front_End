@@ -25,6 +25,6 @@ test('Google, the switch and the three text links use it', () => {
 });
 
 test('round icon buttons (close, eye) show a grey disc when pressed', () => {
-  assert.match(sheet, /aria-label="Fermer"[\s\S]{0,40}className="[^"]*active:bg-gray-100/);
+  assert.match(sheet, /aria-label="Fermer"[\s\S]{0,300}className=\{`[^`]*active:bg-gray-100/);
   assert.match(password, /active:bg-gray-100/);
 });

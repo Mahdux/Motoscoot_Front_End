@@ -7,5 +7,5 @@ import { readFileSync } from 'node:fs';
 const sheet = readFileSync(new URL('../components/search/ChoiceSheet.tsx', import.meta.url), 'utf8');
 
 test('the sheet body keeps a stable scrollbar gutter from 768 px', () => {
-  assert.match(sheet, /<div ref=\{listRef\} role=\{listbox \? 'listbox' : undefined\}[^>]*md:\[scrollbar-gutter:stable\]/);
+  assert.match(sheet, /<div ref=\{listRef\} role=\{listbox \? 'listbox' : undefined\}[\s\S]{0,400}md:\[scrollbar-gutter:stable\]/);
 });

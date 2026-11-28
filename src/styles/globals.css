@@ -193,6 +193,12 @@
     .ms-sheet[data-state=open] { animation: ms-fade-in 150ms ease-out backwards; }
     .ms-sheet[data-state=closed] { animation: ms-fade-out 150ms ease-out both; }
   }
+  /* Login window (split): once scrolled, the top 24 px of the content fade
+     out under the floating close button: a soft edge, not a line. */
+  .ms-sheet-edge[data-scrolled] {
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px);
+    mask-image: linear-gradient(to bottom, transparent, #000 24px);
+  }
   /* From 768 px: menu under the field, opening from it (or above it). */
   .ms-menu { transform-origin: top center; }
   .ms-menu[data-side=top] { transform-origin: bottom center; }

@@ -399,16 +399,21 @@ export const ChoiceSheet: React.FC<ChoiceSheetProps> = ({ open, label, onClose, 
               stays for screen readers (it names the dialog). */}
           <div className={aside
             // Close button floating in the top-right corner, over the content.
-            ? 'absolute top-1.5 right-5 z-10 flex items-center md:static md:p-0'
+            // Phones: wholly inside the sheet, clear of its rounded corner
+            // (it used to stick out 4 px above the top edge, and its disc
+            // showed over the dark page).
+            ? 'absolute top-2 right-3 z-10 flex items-center md:static md:p-0'
             : 'flex items-center justify-between px-5 pt-2 pb-4 md:pt-4 border-b border-gray-100'}>
             <h2 id={titleId} className={`text-base font-bold text-gray-900 ${aside ? 'sr-only' : ''}`}>{label}</h2>
-            <div className="flex items-center gap-1 -my-2.5 -mr-2.5">
+            <div className={`flex items-center gap-1 ${aside ? 'md:-my-2.5 md:-mr-2.5' : '-my-2.5 -mr-2.5'}`}>
               {headerAction}
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Fermer"
-                className="w-11 h-11 flex items-center justify-center rounded-full text-gray-500 hover:text-gray-900 hover:bg-gray-100 active:bg-gray-100 transition-colors"
+                // Split window: the button floats over the content, so it
+                // sits on a frosted disc that stays readable over text.
+                className={`w-11 h-11 flex items-center justify-center rounded-full text-gray-500 hover:text-gray-900 hover:bg-gray-100 active:bg-gray-100 transition-colors ${aside ? 'bg-card/80 backdrop-blur-md' : ''}`}
               >
                 <X size={20} />
               </button>
@@ -440,7 +445,14 @@ export const ChoiceSheet: React.FC<ChoiceSheetProps> = ({ open, label, onClose, 
             scrolls: an error that makes the content longer no longer pops a
             scrollbar in and shifts the whole column sideways. (Phones and
             Mac trackpads draw scrollbars over the content: no change.) */}
-        <div ref={listRef} role={listbox ? 'listbox' : undefined} aria-label={listbox ? label : undefined} className={`flex-1 overflow-y-auto overscroll-contain py-2 md:[scrollbar-gutter:stable] ${aside ? 'md:py-0' : ''}`}>
+        {/* Split window: no header line, so once the content has scrolled
+            its top edge fades out under the close button (ms-sheet-edge),
+            instead of text sliding sharply under it. */}
+        <div ref={listRef} role={listbox ? 'listbox' : undefined}
+          aria-label={listbox ? label : undefined}
+          onScroll={aside ? (e) => e.currentTarget.toggleAttribute('data-scrolled', e.currentTarget.scrollTop > 0) : undefined}
+          className={`flex-1 overflow-y-auto overscroll-contain py-2 md:[scrollbar-gutter:stable] ${aside ? 'ms-sheet-edge md:py-0' : ''}`}
+        >
           {children}
         </div>
         {footer}
