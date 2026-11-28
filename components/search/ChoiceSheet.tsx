@@ -118,10 +118,14 @@ interface ChoiceSheetProps {
    *  window). The title moves into the content, only the close button stays
    *  in the header. Phones keep the plain sheet. */
   aside?: React.ReactNode;
+  /** With an aside, from 768 px: the taller window (sign-up, more fields).
+   *  Without it the window keeps the sign-in size. The height changes
+   *  smoothly when this flips. */
+  asideTall?: boolean;
   children: React.ReactNode;
 }
 
-export const ChoiceSheet: React.FC<ChoiceSheetProps> = ({ open, label, onClose, search, anchor, listbox = true, headerAction, footer, children, tall = false, large = false, returnFocus, aside }) => {
+export const ChoiceSheet: React.FC<ChoiceSheetProps> = ({ open, label, onClose, search, anchor, listbox = true, headerAction, footer, children, tall = false, large = false, returnFocus, aside, asideTall = false }) => {
   // Stay mounted while the exit animation plays.
   const [mounted, setMounted] = useState(open);
   const [state, setState] = useState<'open' | 'closed'>(open ? 'open' : 'closed');
@@ -368,7 +372,7 @@ export const ChoiceSheet: React.FC<ChoiceSheetProps> = ({ open, label, onClose, 
         className={`ms-sheet outline-none bg-card w-full rounded-t-2xl max-h-[85dvh] pb-[env(safe-area-inset-bottom,0px)] flex flex-col shadow-2xl ${
           aside
             // Split window: picture card inset on the left, form on the right.
-            ? `md:w-[calc(100%-48px)] md:max-w-[1000px] md:max-h-none md:h-[min(880px,calc(100dvh-32px))] md:rounded-[28px] md:flex-row md:p-3 ${large ? 'max-md:!max-h-[calc(100dvh-12px)]' : tall ? 'h-[85dvh]' : ''}`
+            ? `md:w-[calc(100%-48px)] md:max-w-[1000px] md:max-h-none ${asideTall ? 'md:h-[min(880px,calc(100dvh-32px))]' : 'md:h-[min(800px,calc(100dvh-48px))]'} md:transition-[height] md:duration-300 md:ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none md:rounded-[28px] md:flex-row md:p-3 ${large ? 'max-md:!max-h-[calc(100dvh-12px)]' : tall ? 'h-[85dvh]' : ''}`
             : `md:max-w-md md:rounded-2xl ${tall ? 'h-[85dvh] md:h-auto' : ''}`
         }`}
         onClick={(e) => e.stopPropagation()}

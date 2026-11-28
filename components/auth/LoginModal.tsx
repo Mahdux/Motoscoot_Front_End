@@ -474,6 +474,9 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
       tall
       large
       aside={<LoginAside isSignUp={isSignUp} />}
+      // Sign-in keeps its own, calibrated window; sign-up (more fields)
+      // gets a taller one, with tighter gaps.
+      asideTall={isSignUp}
     >
       {/* The deposit's calm scale (as on DepositAd and the dashboard):
           14 px sentence-case labels, 16 px medium values, light placeholders,
@@ -482,10 +485,10 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
         {/* Tablet / desktop: one left-aligned column beside the picture,
             centred in the height (sign-in is shorter than sign-up; a column
             taller than the window starts at the top: min-height, not height). */}
-        <div ref={contentRef} onFocus={keepFocusedFieldVisible} className="min-h-full flex flex-col md:justify-center px-6 pt-4 [@media(max-height:700px)]:pt-2 pb-6 [@media(max-height:700px)]:pb-1 md:pb-0 md:px-10 lg:px-14 md:pt-6 md:max-w-[480px] md:mx-auto">
+        <div ref={contentRef} onFocus={keepFocusedFieldVisible} className={clsx('min-h-full flex flex-col md:justify-center px-6 pt-4 [@media(max-height:700px)]:pt-2 pb-6 [@media(max-height:700px)]:pb-1 md:pb-0 md:px-10 lg:px-14 md:max-w-[480px] md:mx-auto', isSignUp ? 'md:pt-6' : 'md:pt-8')}>
           {/* Emblem, title and promise. Phones: centred under the grabber.
               Tablet / desktop: left-aligned above a rule, beside the photo. */}
-          <div className="text-center mb-6 [@media(max-height:700px)]:mb-3 md:text-left md:mb-4 md:pb-4 md:border-b md:border-gray-100">
+          <div className={clsx('text-center mb-6 [@media(max-height:700px)]:mb-3 md:text-left md:border-b md:border-gray-100', isSignUp ? 'md:mb-4 md:pb-4' : 'md:mb-6 md:pb-6')}>
             <div className="inline-flex items-center justify-center overflow-hidden mb-3 w-14 h-14 rounded-2xl bg-gray-50 border border-gray-100 [@media(max-height:700px)]:w-11 [@media(max-height:700px)]:h-11 [@media(max-height:700px)]:mb-2 md:mb-4 md:w-auto md:h-auto md:rounded-none md:bg-transparent md:border-0 md:overflow-visible">
               <img
                 src="https://www.moto-scoot.tn/site-logo/embleme_logo.svg"
@@ -505,7 +508,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
             </p>
           </div>
 
-          <div className="flex items-center justify-center mb-4 [@media(max-height:700px)]:mb-3">
+          <div className={clsx('flex items-center justify-center mb-4 [@media(max-height:700px)]:mb-3', !isSignUp && 'md:mb-5')}>
             <button
               type="button"
               onClick={handleGoogleClick}
@@ -529,7 +532,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
 
           {error && errorAt === 'google' && <ErrorNote message={error} className="-mt-2 mb-5" />}
 
-          <div className="relative flex items-center justify-center mb-4 [@media(max-height:700px)]:mb-3">
+          <div className={clsx('relative flex items-center justify-center mb-4 [@media(max-height:700px)]:mb-3', !isSignUp && 'md:mb-5')}>
             <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-100"></div></div>
             <span className="relative px-4 bg-card text-[13px] font-medium text-gray-500">ou</span>
           </div>
@@ -567,7 +570,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
 
           {/* noValidate: the form's own French messages, under each field,
               instead of the browser's bubbles. */}
-          <form onSubmit={handleSubmit} noValidate className="space-y-4 [@media(max-height:700px)]:space-y-3">
+          <form onSubmit={handleSubmit} noValidate className={clsx('space-y-4 [@media(max-height:700px)]:space-y-3', !isSignUp && 'md:space-y-5')}>
             {isSignUp && (
               <div ref={accountFieldsRef} className="space-y-4">
                 {userType === 'individual' ? (
@@ -631,7 +634,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
               </div>
             )}
 
-            <div className="space-y-4 [@media(max-height:700px)]:space-y-3">
+            <div className={clsx('space-y-4 [@media(max-height:700px)]:space-y-3', !isSignUp && 'md:space-y-5')}>
               <Input
                 label="Adresse e-mail"
                 type="email"
@@ -729,7 +732,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
           {/* Acceptance of the CGU. Shown in both modes: "Continuer avec Google"
               creates an account from the sign-in screen too. The link opens a
               new tab so a half-filled form is not lost. */}
-          <p className="mt-3 [@media(max-height:700px)]:mt-2 text-center text-[13px] leading-relaxed text-gray-500 text-pretty">
+          <p className={clsx('mt-3 [@media(max-height:700px)]:mt-2 text-center text-[13px] leading-relaxed text-gray-500 text-pretty', !isSignUp && 'md:mt-4')}>
             {isSignUp ? 'En créant votre compte' : 'En continuant'}, vous acceptez les{' '}
             <a
               href="/conditions"
@@ -745,7 +748,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
           {/* « Pas encore de compte ? » — always offered, as Google, Apple,
               Amazon or Instagram do: a secondary line under the form, the
               link a 44 px touch target so it is easy to hit on a phone. */}
-          <div className="mt-3 pt-2 [@media(max-height:700px)]:mt-2 [@media(max-height:700px)]:pt-1 md:pt-3 border-t border-gray-100 text-center">
+          <div className={clsx('mt-3 pt-2 [@media(max-height:700px)]:mt-2 [@media(max-height:700px)]:pt-1 border-t border-gray-100 text-center', isSignUp ? 'md:pt-3' : 'md:mt-6 md:pt-4')}>
             <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-gray-600 text-sm font-medium">
               {isSignUp ? 'Déjà membre ?' : 'Pas encore de compte ?'}
               <button
