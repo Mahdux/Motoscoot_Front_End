@@ -436,7 +436,11 @@ export const ChoiceSheet: React.FC<ChoiceSheetProps> = ({ open, label, onClose, 
             />
           </div>
         )}
-        <div ref={listRef} role={listbox ? 'listbox' : undefined} aria-label={listbox ? label : undefined} className={`flex-1 overflow-y-auto overscroll-contain py-2 ${aside ? 'md:py-0' : ''}`}>
+        {/* From 768 px the scrollbar's place is kept even when nothing
+            scrolls: an error that makes the content longer no longer pops a
+            scrollbar in and shifts the whole column sideways. (Phones and
+            Mac trackpads draw scrollbars over the content: no change.) */}
+        <div ref={listRef} role={listbox ? 'listbox' : undefined} aria-label={listbox ? label : undefined} className={`flex-1 overflow-y-auto overscroll-contain py-2 md:[scrollbar-gutter:stable] ${aside ? 'md:py-0' : ''}`}>
           {children}
         </div>
         {footer}
