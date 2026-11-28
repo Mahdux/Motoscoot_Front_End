@@ -367,7 +367,7 @@ const TechSpecsBrands: React.FC<BasePageProps> = ({ onNavigate, availableInTunis
               {shownSpecs.map((spec) => {
                 const price = priceLabel(spec.priceNew);
                 // Same labels as a brand page's cards (« 12,6 ch », « 7 099 DT »).
-                const facts = [spec.year ? String(spec.year) : '', ccLabel(spec.engine?.cc), powerLabel(spec.engine?.power), spec.category || '']
+                const facts = [spec.year ? String(spec.year) : '', ccLabel(spec.engine?.cc), powerLabel(spec.engine?.power), spec.categoryLabel?.trim() || spec.category || '']
                   .filter((f) => f && f !== '—');
                 return (
                   <Link

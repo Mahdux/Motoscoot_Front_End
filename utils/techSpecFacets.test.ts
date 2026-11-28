@@ -26,9 +26,12 @@ test('counts follow the other filters (never a surprise « Aucun modèle »)', (
 });
 
 test('types and cylinder bands on the licence thresholds', () => {
+  // Type de moto as written in the sheet (categoryLabel), extra spaces removed.
   assert.equal(typeOf({ category: 'Scooter', engine: { cc: '399 cc' } } as any), 'Scooter');
-  assert.equal(typeOf({ category: 'Scooter', engine: { cc: '530 cc' } } as any), 'Maxi-scooter');
-  assert.equal(typeOf({ category: 'Off-road', engine: { cc: '250 cc' } } as any), 'Tout-terrain');
+  assert.equal(typeOf({ category: 'Roadster', categoryLabel: 'Supersport' } as any), 'Supersport');
+  assert.equal(typeOf({ category: 'Scooter', categoryLabel: 'Maxi-scooter ' } as any), 'Maxi-scooter');
+  assert.equal(typeOf({ category: 'Roadster', categoryLabel: ' Roadster' } as any), 'Roadster');
+  assert.equal(typeOf({ category: 'Trail', categoryLabel: 'Trail  routier' } as any), 'Trail routier');
   assert.equal(ccBandOf({ engine: { cc: '49.5 cc' } } as any), '50 cc et moins');
   assert.equal(ccBandOf({ engine: { cc: '125 cc' } } as any), '51 à 125 cc');
   assert.equal(ccBandOf({ engine: { cc: '689 cc' } } as any), 'Plus de 500 cc');
@@ -48,6 +51,19 @@ test('the brand page uses them: counts, reset, « Voir N modèles », no filters
   assert.match(bar, /min-h-11 px-4 py-2\.5 rounded-xl/); // 44 px chips
   assert.match(bar, /disabled=\{empty\}/);
   assert.match(bar, /aria-label=\{filter\.label\}/);
+});
+
+// Real KTM categories (28 Nov 2026): every model is in the Type list, none
+// filed as « Roadster » by default, in alphabetical order.
+test('KTM: the Type list shows each category as written, with its count', () => {
+  const ktm = ['Roadster', 'Roadster sportif', 'Enduro', 'Enduro', 'Supermotard', 'Trail tout-terrain', 'Supersport']
+    .map((categoryLabel, i) => ({ id: i, category: 'Roadster', categoryLabel, engine: { cc: '390 cc' } }) as any);
+  const types = facetOptions(ktm, none, 'type');
+  assert.deepEqual(types.map((o) => o.value), ['Enduro', 'Roadster', 'Roadster sportif', 'Supermotard', 'Supersport', 'Trail tout-terrain']);
+  assert.equal(types.find((o) => o.value === 'Enduro')?.count, 2);
+  assert.equal(types.find((o) => o.value === 'Roadster')?.count, 1);
+  assert.equal(types.reduce((n, o) => n + o.count, 0), ktm.length);
+  assert.equal(ktm.filter((m) => matchesFacets(m, { ...none, type: 'Supersport' })).length, 1);
 });
 
 test('a filter with a single choice is not shown (SYM: « Scooter » only)', () => {
