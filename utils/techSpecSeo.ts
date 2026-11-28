@@ -292,10 +292,18 @@ export function techSpecProperties(s: TechSpecPropertyInput): Array<Record<strin
   ].filter((r): r is NonNullable<typeof r> => r !== null);
 }
 
+/**
+ * Carburant of a sheet, shown in the spec table (page and crawler HTML) and
+ * sent as JSON-LD fuelType: Google only takes markup the visitor can read.
+ * Every sheet of the catalogue is a petrol engine (28 Nov 2026: none
+ * electric); « électrique » in the engine description switches it.
+ */
+export const techSpecFuel = (engineType?: unknown): string =>
+  /lectri/i.test(String(engineType ?? '')) ? 'Électrique' : 'Essence';
+
 export interface TechSpecJsonLdInput extends TechSpecPropertyInput {
   /** Canonical address of the sheet (absolute). */
   canonical: string;
-  id?: unknown;
   brand?: string | null;
   model?: string | null;
   year?: unknown;
@@ -362,7 +370,6 @@ export function techSpecJsonLd(s: TechSpecJsonLdInput): Record<string, unknown> 
     description: s.description,
     image: s.images.length ? s.images : undefined,
     url: s.canonical,
-    sku: s.id ? `MS-${s.id}` : undefined,
     brand: s.brand ? compact({ '@type': 'Brand', name: s.brand, logo: s.brandLogo || undefined }) : undefined,
     manufacturer: s.brand ? { '@type': 'Organization', name: s.brand } : undefined,
     // The model name, not a manufacturer part number (mpn).
@@ -370,9 +377,7 @@ export function techSpecJsonLd(s: TechSpecJsonLdInput): Record<string, unknown> 
     category: category || undefined,
     bodyType: category || undefined,
     vehicleModelDate: s.year ? String(s.year) : undefined,
-    // Every sheet of the catalogue is a petrol engine (28 Nov 2026: none
-    // electric); « électrique » in the engine description switches it.
-    fuelType: /lectri/i.test(String(s.engineType ?? '')) ? 'Électrique' : 'Essence sans plomb',
+    fuelType: techSpecFuel(s.engineType),
     vehicleEngine: Object.keys(engine).length ? { '@type': 'EngineSpecification', ...engine } : undefined,
     speed: qv(firstNumber(s.topSpeed), 'KMH', 'km/h', 'maxValue'),
     weight: qv(firstNumber(s.weight), 'KGM', 'kg'),

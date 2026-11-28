@@ -34,7 +34,7 @@ import AdBanner from './common/AdBanner';
 import { ListingGallery } from './listing/ListingGallery';
 import { getUrlFromState } from '../utils/urlUtils';
 import { Link } from 'react-router-dom';
-import { parseSpecPrice, techSpecTitle, techSpecDescription, techSpecSummary, formatPowerCh, techSpecPriceBlock, TECH_SPEC_PRICE_LABEL, type TechSpecPriceBlock, similarTechSpecs, SIMILAR_MODELS_HEADING, type SimilarModelSource, techSpecJsonLd, techSpecShareImage, techSpecGalleryTitle, techSpecFaq, TECH_SPEC_FAQ_HEADING, techSpecVersions, VERSION_COLUMN_LABELS, type TechSpecVersionSource, techSpecPhotos } from '../utils/techSpecSeo';
+import { parseSpecPrice, techSpecTitle, techSpecDescription, techSpecSummary, formatPowerCh, techSpecPriceBlock, TECH_SPEC_PRICE_LABEL, type TechSpecPriceBlock, similarTechSpecs, SIMILAR_MODELS_HEADING, type SimilarModelSource, techSpecJsonLd, techSpecFuel, techSpecShareImage, techSpecGalleryTitle, techSpecFaq, TECH_SPEC_FAQ_HEADING, techSpecVersions, VERSION_COLUMN_LABELS, type TechSpecVersionSource, techSpecPhotos } from '../utils/techSpecSeo';
 import { PageBreadcrumb } from './ui/PageBreadcrumb';
 import { FloatingCapsule } from './ui/FloatingCapsule';
 
@@ -340,7 +340,7 @@ const TechSpecsDetails: React.FC<BasePageProps> = ({ specId, onNavigate }) => {
     const gallery = Array.from(new Set(techSpecPhotos(spec).filter(isOwnImage).map((u) => rewriteImageHost(u, photoSlug))));
     const brandSlug = spec.brand ? slugify(spec.brand) : '';
     return techSpecJsonLd({
-      canonical, id: spec.id, brand: spec.brand, model: spec.model, year: spec.year,
+      canonical, brand: spec.brand, model: spec.model, year: spec.year,
       category: spec.categoryLabel || spec.category,
       description: techSpecDescription({ brand: spec.brand, model: spec.model, category: spec.category, price: spec.priceNew, cc: spec.engine?.cc, power: spec.engine?.power, weight: spec.dimensions?.weight }),
       images: gallery.length ? gallery : (shareImage ? [rewriteImageHost(shareImage, photoSlug)] : []),
@@ -581,6 +581,7 @@ const TechSpecsDetails: React.FC<BasePageProps> = ({ specId, onNavigate }) => {
                 <div className="px-6 md:px-8 pb-6 md:pb-8 divide-y divide-transparent">
                   <SpecGroup title="Motorisation">                   
                     <SpecRow label="Type moteur" value={spec.engine.type} />
+                    <SpecRow label="Carburant" value={techSpecFuel(spec.engine.type)} />
                     <SpecRow label="Cylindrée" value={spec.engine.cc} />
                     <SpecRow label="Puissance max" value={spec.engine.power} />
                     <SpecRow label="Couple max" value={spec.engine.torque} />

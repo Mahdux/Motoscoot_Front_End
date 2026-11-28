@@ -20,7 +20,7 @@
 import { renderWithApp, scriptSafeJson, detailIdentifier } from '../utils/detailHtml.js';
 import { verifiedReviewMarkup } from '../utils/reviewUtils.js';
 import { GARAGES_PUBLIC, GARAGES_ROBOTS } from '../config/features.js';
-import { parseSpecNumber, parseSpecPrice, techSpecTitle, techSpecDescription, techSpecSummary, techSpecPriceBlock, TECH_SPEC_PRICE_LABEL, similarTechSpecs, SIMILAR_MODELS_HEADING, type SimilarModel, techSpecProperties, techSpecJsonLd, techSpecShareImage, techSpecGalleryTitle, techSpecFaq, TECH_SPEC_FAQ_HEADING, techSpecVersions, VERSION_COLUMN_LABELS, type TechSpecVersions, type TechSpecVersionSource, techSpecPhotos } from '../utils/techSpecSeo.js';
+import { parseSpecNumber, parseSpecPrice, techSpecTitle, techSpecDescription, techSpecSummary, techSpecPriceBlock, TECH_SPEC_PRICE_LABEL, similarTechSpecs, SIMILAR_MODELS_HEADING, type SimilarModel, techSpecProperties, techSpecJsonLd, techSpecFuel, techSpecShareImage, techSpecGalleryTitle, techSpecFaq, TECH_SPEC_FAQ_HEADING, techSpecVersions, VERSION_COLUMN_LABELS, type TechSpecVersions, type TechSpecVersionSource, techSpecPhotos } from '../utils/techSpecSeo.js';
 import { galleryImageUrl, galleryPhotoAlt, isOwnImage, rewriteImageHost } from '../utils/seoImagePath.js';
 import { slugify } from '../utils/slugify.js';
 import { brandPageH1, brandSummaryText } from '../utils/techSpecBrandHeading.js';
@@ -227,7 +227,7 @@ function buildJsonLd(kind: Kind, d: Doc | null, canonical: string, image: string
     const brandLogo = brandLogoRaw ? rewriteImageHost(brandLogoRaw, brandSlug ? `${brandSlug}-logo` : '') : '';
     // One builder for the page and this HTML (utils/techSpecSeo.ts).
     return techSpecJsonLd({
-      canonical, id: d.id, brand: d.brand, model: d.model, year: d.year,
+      canonical, brand: d.brand, model: d.model, year: d.year,
       category: d.category, description, images: gallery.length ? gallery : [image],
       brandLogo: brandLogo || undefined, price: d.price_new, engineType: d.engine?.type,
       cc: d.engine?.cc, power: d.engine?.power, torque: d.engine?.torque, topSpeed: d.top_speed,
@@ -254,6 +254,7 @@ function buildJsonLd(kind: Kind, d: Doc | null, canonical: string, image: string
 const SPEC_ROWS: Array<[string, (d: Doc) => unknown]> = [
   ['Cylindrée', (d) => d.engine?.cc],
   ['Moteur', (d) => d.engine?.type],
+  ['Carburant', (d) => techSpecFuel(d.engine?.type)],
   ['Puissance', (d) => d.engine?.power],
   ['Couple', (d) => d.engine?.torque],
   ['Refroidissement', (d) => d.engine?.cooling],

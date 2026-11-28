@@ -6,7 +6,7 @@ import { techSpecJsonLd } from './techSpecSeo';
 // Real sheet (SYM Jet 14 EVO 125, 28 Nov 2026).
 const base = {
   canonical: 'https://www.moto-scoot.tn/fiche-technique/sym-jet-14-evo-125',
-  id: '8faafa52-db27-4072-ab24-a76eeb2494e9', brand: 'SYM', model: 'Jet 14 EVO 125', year: 2026,
+  brand: 'SYM', model: 'Jet 14 EVO 125', year: 2026,
   category: 'Scooter', description: 'Prix du SYM Jet 14 EVO 125 en Tunisie : 9 000 DT.',
   images: ['https://www.moto-scoot.tn/m/sym-jet-14-evo-125-2026/a.webp?v=2'],
   price: '9 000 DT', engineType: 'Monocylindre, 4 temps', cc: '124.7 cc', power: '9.3 kW (12.6 ch)',
@@ -25,13 +25,25 @@ test('with a price: Product (snippet) and Motorcycle (vehicle specs) in one enti
   assert.deepEqual(ld.manufacturer, { '@type': 'Organization', name: 'SYM' });
   assert.equal(ld.vehicleModelDate, '2026');
   assert.equal(ld.bodyType, 'Scooter');
+  // Only what the visitor can read (Google: no markup for invisible content):
+  // the internal « MS-<uuid> » sku was not on the page.
+  assert.equal(ld.sku, undefined);
 });
 
-test('fuel: « Essence sans plomb », « Électrique » when the engine says so; no stock status', () => {
-  assert.equal((techSpecJsonLd(base) as any).fuelType, 'Essence sans plomb');
-  assert.equal((techSpecJsonLd({ ...base, price: 'Sur demande' }) as any).fuelType, 'Essence sans plomb');
+test('fuel: « Essence », « Électrique » when the engine says so; no stock status', () => {
+  assert.equal((techSpecJsonLd(base) as any).fuelType, 'Essence');
+  assert.equal((techSpecJsonLd({ ...base, price: 'Sur demande' }) as any).fuelType, 'Essence');
   assert.equal((techSpecJsonLd({ ...base, engineType: 'Moteur électrique brushless' }) as any).fuelType, 'Électrique');
   assert.equal((techSpecJsonLd(base) as any).offers.availability, undefined);
+});
+
+test('the fuel is visible: a « Carburant » row on the page and in the crawler HTML', () => {
+  const page = readFileSync(new URL('../components/TechSpecsDetails.tsx', import.meta.url), 'utf8');
+  const server = readFileSync(new URL('../api/og-prerender.ts', import.meta.url), 'utf8');
+  assert.match(page, /<SpecRow label="Carburant" value=\{techSpecFuel\(spec\.engine\.type\)\} \/>/);
+  assert.match(server, /\['Carburant', \(d\) => techSpecFuel\(d\.engine\?\.type\)\]/);
+  const seo = readFileSync(new URL('./techSpecSeo.ts', import.meta.url), 'utf8');
+  assert.match(seo, /fuelType: techSpecFuel\(s\.engineType\)/);
 });
 
 test('engine and measures with UN/CEFACT units', () => {
@@ -71,7 +83,7 @@ test('category as written, extra spaces removed; missing values left out, never 
   const ld = techSpecJsonLd({ canonical: base.canonical, brand: 'Zontes', model: '350D', category: ' Maxi-scooter ', description: 'x', images: [], price: 'N/A', cc: '', power: 'N/A' }) as any;
   assert.equal(ld.category, 'Maxi-scooter');
   assert.equal(ld.bodyType, 'Maxi-scooter');
-  for (const key of ['image', 'vehicleEngine', 'speed', 'weight', 'fuelCapacity', 'fuelConsumption', 'offers', 'additionalProperty', 'vehicleModelDate', 'sku']) {
+  for (const key of ['image', 'vehicleEngine', 'speed', 'weight', 'fuelCapacity', 'fuelConsumption', 'offers', 'additionalProperty', 'vehicleModelDate']) {
     assert.equal(ld[key], undefined, key);
   }
 });
