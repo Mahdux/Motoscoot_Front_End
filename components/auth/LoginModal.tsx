@@ -685,8 +685,10 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, initialMode = 'login', 
                       type="button"
                       onClick={handleForgotPassword}
                       disabled={forgotLoading}
-                      // 44 px tall: easy to hit with a thumb.
-                      className={clsx('shrink-0 whitespace-nowrap min-h-[44px] px-1 inline-flex items-center text-[14px] font-semibold text-primary-700 hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-md disabled:opacity-60 disabled:cursor-not-allowed', PRESS_TEXT)}
+                      // 44 px tall: easy to hit with a thumb. Grey, medium
+                      // weight: a way out, not a second call to action
+                      // (orange stays for « Se connecter » and « S'inscrire »).
+                      className={clsx('shrink-0 whitespace-nowrap min-h-[44px] px-1 inline-flex items-center text-[14px] font-medium text-gray-700 hover:text-gray-900 hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-md disabled:opacity-60 disabled:cursor-not-allowed', PRESS_TEXT)}
                     >
                       {forgotLoading ? 'Envoi en cours…' : 'Mot de passe oublié ?'}
                     </button>
