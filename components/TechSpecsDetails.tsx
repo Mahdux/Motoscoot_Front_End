@@ -34,7 +34,7 @@ import AdBanner from './common/AdBanner';
 import { ListingGallery } from './listing/ListingGallery';
 import { getUrlFromState } from '../utils/urlUtils';
 import { Link } from 'react-router-dom';
-import { parseSpecPrice, techSpecTitle, techSpecDescription, techSpecSummary, formatPowerCh, techSpecPriceBlock, TECH_SPEC_PRICE_LABEL, type TechSpecPriceBlock, similarTechSpecs, SIMILAR_MODELS_HEADING, type SimilarModelSource, techSpecJsonLd, techSpecFuel, techSpecShareImage, techSpecGalleryTitle, techSpecFaq, TECH_SPEC_FAQ_HEADING, techSpecVersions, VERSION_COLUMN_LABELS, type TechSpecVersionSource, techSpecPhotos } from '../utils/techSpecSeo';
+import { parseSpecPrice, techSpecTitle, techSpecDescription, techSpecSummary, formatPowerCh, techSpecPriceBlock, TECH_SPEC_PRICE_LABEL, TECH_SPEC_DESIGNATION_LABEL, techSpecLeadPrice, type TechSpecPriceBlock, similarTechSpecs, SIMILAR_MODELS_HEADING, type SimilarModelSource, techSpecJsonLd, techSpecFuel, techSpecShareImage, techSpecGalleryTitle, techSpecFaq, TECH_SPEC_FAQ_HEADING, techSpecVersions, VERSION_COLUMN_LABELS, type TechSpecVersionSource, techSpecPhotos } from '../utils/techSpecSeo';
 import { PageBreadcrumb } from './ui/PageBreadcrumb';
 import { FloatingCapsule } from './ui/FloatingCapsule';
 
@@ -58,7 +58,7 @@ const WhatsAppIcon = ({ size = 20, className }: { size?: number, className?: str
 
 /** "Prix neuf en Tunisie" block under the header: dated price, availability, dealer, as spec rows. */
 const PriceBlock: React.FC<{ block: TechSpecPriceBlock }> = ({ block }) => {
-  if (!block.price && !block.availability && !block.dealer) return null;
+  if (!block.price && !block.availability && !block.dealer && !block.designation) return null;
   return (
     <section aria-labelledby="prix-neuf" className={`${S.ContentBlock} mb-6`}>
       {/* Orange underline, like the spec groups (Motorisation…). */}
@@ -74,6 +74,7 @@ const PriceBlock: React.FC<{ block: TechSpecPriceBlock }> = ({ block }) => {
             <SpecRow label={block.priceLabel} value={block.price || undefined} />
             <SpecRow label="Disponibilité" value={block.availability || undefined} />
             <SpecRow label="Concessionnaire" value={block.dealer || undefined} />
+            <SpecRow label={TECH_SPEC_DESIGNATION_LABEL} value={block.designation || undefined} />
           </tbody>
         </table>
       </div>
@@ -545,6 +546,10 @@ const TechSpecsDetails: React.FC<BasePageProps> = ({ specId, onNavigate }) => {
               <h1 className="font-sans text-[24px] font-extrabold text-foreground leading-tight tracking-[0px] mb-2">
                 <span className="sr-only">{spec.brand} </span>{spec.model}
               </h1>
+              {/* Price first: same line as the crawler HTML (techSpecLeadPrice). */}
+              {techSpecLeadPrice(priceBlock) && (
+                <p className="font-sans text-[15px] font-extrabold text-foreground mb-1">{techSpecLeadPrice(priceBlock)}</p>
+              )}
               <p className="text-gray-500 font-medium mb-6 text-sm">
                 {spec.engine.cc || 'N/A'} · {beforeComma(spec.engine.type)} · {spec.engine.power || 'N/A'}
               </p>
@@ -555,7 +560,7 @@ const TechSpecsDetails: React.FC<BasePageProps> = ({ specId, onNavigate }) => {
                   <div key={s.key} className="bg-card rounded-2xl border border-gray-100 flex items-center gap-3 p-3 transition-all shadow-sm overflow-hidden">
                     <img src={s.icon} alt="" aria-hidden="true" width={36} height={36} className="w-9 h-9 shrink-0" />
                     <div className="flex flex-col min-w-0">
-                      <span className="font-sans text-[10px] font-bold text-gray-400 uppercase tracking-wider">{s.label}</span>
+                      <span className="font-sans text-[10px] font-bold text-gray-400 uppercase tracking-wider">{s.label}<span className="sr-only"> : </span></span>
                       <span className="font-sans text-sm font-black text-gray-700 truncate">{s.value}</span>
                     </div>
                   </div>
@@ -713,7 +718,7 @@ const TechSpecsDetails: React.FC<BasePageProps> = ({ specId, onNavigate }) => {
                     {quickStats(spec).map((s, i) => (
                       <div key={s.key} className={`flex flex-col items-center justify-center px-1 gap-1 ${i < 3 ? 'border-r border-primary-600' : ''}`}>
                         <img src={s.icon} alt="" aria-hidden="true" width={22} height={22} className="w-[22px] h-[22px]" />
-                        <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wider text-center">{s.short}</span>
+                        <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wider text-center">{s.short}<span className="sr-only"> : </span></span>
                         <span className="text-xs font-black text-gray-900">{s.value}</span>
                       </div>
                     ))}
