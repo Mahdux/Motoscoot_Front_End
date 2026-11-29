@@ -1,4 +1,5 @@
 import { parseSpecNumber } from './specNumber.js';
+import { slugify } from './slugify.js';
 /**
  * Title and meta description of a technical sheet (/fiche-technique/<slug>).
  * Shared by the React page and the crawler prerender (api/og-prerender.ts)
@@ -75,6 +76,30 @@ export const formatPowerCh = (v: unknown): string => {
   return n !== null ? `${fmt(n)} ch` : '';
 };
 
+/**
+ * Commercial name used by Tunisian dealers and the importer when the catalogue
+ * model leaves part of it out. Google Tunisie, 29/11/2026: on « SYM JET X 125 »
+ * the sheet was 12th; the shops that rank on « SYM JET X 125 AC E5 » all spell
+ * the full name, the sheet never did. Keyed by the slug of brand + model;
+ * `suffix` is added to the name in the title and description, `designation`
+ * is the « Désignation en Tunisie » row of the price block.
+ */
+export const TUNISIAN_DESIGNATIONS: Record<string, { suffix: string; designation: string }> = {
+  'sym-jet-x-125': { suffix: 'AC E5', designation: 'SYM JET X 125 AC E5 injection' },
+};
+
+export function techSpecDesignation(brand?: string | null, model?: string | null): { suffix: string; designation: string } | null {
+  const name = [brand, model].filter(Boolean).join(' ').trim();
+  return name ? TUNISIAN_DESIGNATIONS[slugify(name)] || null : null;
+}
+
+/** « SYM Jet X 125 AC E5 »: brand + model, plus the Tunisian suffix when the model lacks it. */
+function seoName(brand?: string | null, model?: string | null): string {
+  const name = [brand, model].filter(Boolean).join(' ').trim();
+  const d = techSpecDesignation(brand, model);
+  return d && !name.toLowerCase().includes(d.suffix.toLowerCase()) ? `${name} ${d.suffix}` : name;
+}
+
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 export interface TechSpecSummaryInput extends TechSpecSeoInput {
@@ -145,6 +170,8 @@ export interface TechSpecPriceBlock {
   availability: string | null;
   /** "Megacycle (Sousse)" */
   dealer: string | null;
+  /** « SYM JET X 125 AC E5 injection »: name used by Tunisian dealers, when it differs (TUNISIAN_DESIGNATIONS). */
+  designation: string | null;
   /** 125 cm³ scooters only: link to the 125 scooter price page, shown under the spec table. */
   pricesLink: { href: string; label: string } | null;
 }
@@ -157,6 +184,17 @@ export interface TechSpecPriceBlock {
  * no stock level. The comparator is reached from the page's own button.
  */
 export const TECH_SPEC_PRICE_LABEL = 'Prix neuf en Tunisie';
+export const TECH_SPEC_DESIGNATION_LABEL = 'Désignation en Tunisie';
+
+/**
+ * « Prix neuf en Tunisie : 9 400 DT TTC », the line right under the H1 of the
+ * page and of the crawler HTML. Google built the snippet of the Jet X sheet
+ * from the quick-stat cards (« 125 cc · Moteur 4T… Vitesse Max99 km/h ») and
+ * never showed the price; it now meets the price first. Null without a price.
+ */
+export function techSpecLeadPrice(block: TechSpecPriceBlock): string | null {
+  return block.price ? `${TECH_SPEC_PRICE_LABEL} : ${block.price}` : null;
+}
 export function techSpecPriceBlock(s: TechSpecPriceBlockInput): TechSpecPriceBlock {
   const price = formatDinars(s.price);
   const checked = s.updatedAt ? new Date(s.updatedAt) : null;
@@ -173,6 +211,7 @@ export function techSpecPriceBlock(s: TechSpecPriceBlockInput): TechSpecPriceBlo
     price: price ? `${price} TTC` : null,
     availability,
     dealer: s.importerName ? `${s.importerName}${s.importerCity ? ` (${s.importerCity})` : ''}` : null,
+    designation: techSpecDesignation(s.brand, s.model)?.designation ?? null,
     pricesLink: scooter125 ? { href: '/prix/scooter-125-tunisie', label: 'Prix des scooters 125 neufs en Tunisie' } : null,
   };
 }
@@ -184,14 +223,14 @@ export function techSpecPriceBlock(s: TechSpecPriceBlockInput): TechSpecPriceBlo
  * (parseSpecPrice): once a price is entered in the admin, « Prix » comes back.
  */
 export function techSpecTitle({ brand, model, price }: TechSpecSeoInput): string {
-  const name = [brand, model].filter(Boolean).join(' ').trim() || 'Fiche technique';
+  const name = seoName(brand, model) || 'Fiche technique';
   return priceNumber(price) !== null
     ? `${name} | Prix en Tunisie & Fiche Technique`
     : `${name} | Fiche Technique & Caractéristiques`;
 }
 
 export function techSpecDescription({ brand, model, category, price, cc, power, weight }: TechSpecSeoInput): string {
-  const name = [brand, model].filter(Boolean).join(' ').trim();
+  const name = seoName(brand, model);
   const scooter = /scooter/i.test(String(category ?? ''));
   const of = scooter ? 'du' : 'de la';
   const p = priceNumber(price);

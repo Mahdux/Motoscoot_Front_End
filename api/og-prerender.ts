@@ -20,7 +20,7 @@
 import { renderWithApp, scriptSafeJson, detailIdentifier } from '../utils/detailHtml.js';
 import { verifiedReviewMarkup } from '../utils/reviewUtils.js';
 import { GARAGES_PUBLIC, GARAGES_ROBOTS } from '../config/features.js';
-import { parseSpecNumber, parseSpecPrice, techSpecTitle, techSpecDescription, techSpecSummary, techSpecPriceBlock, TECH_SPEC_PRICE_LABEL, similarTechSpecs, SIMILAR_MODELS_HEADING, type SimilarModel, techSpecProperties, techSpecJsonLd, techSpecFuel, techSpecShareImage, techSpecGalleryTitle, techSpecFaq, TECH_SPEC_FAQ_HEADING, techSpecVersions, VERSION_COLUMN_LABELS, type TechSpecVersions, type TechSpecVersionSource, techSpecPhotos } from '../utils/techSpecSeo.js';
+import { parseSpecNumber, parseSpecPrice, techSpecTitle, techSpecDescription, techSpecSummary, techSpecPriceBlock, TECH_SPEC_PRICE_LABEL, TECH_SPEC_DESIGNATION_LABEL, techSpecLeadPrice, similarTechSpecs, SIMILAR_MODELS_HEADING, type SimilarModel, techSpecProperties, techSpecJsonLd, techSpecFuel, techSpecShareImage, techSpecGalleryTitle, techSpecFaq, TECH_SPEC_FAQ_HEADING, techSpecVersions, VERSION_COLUMN_LABELS, type TechSpecVersions, type TechSpecVersionSource, techSpecPhotos } from '../utils/techSpecSeo.js';
 import { galleryImageUrl, galleryPhotoAlt, isOwnImage, rewriteImageHost } from '../utils/seoImagePath.js';
 import { slugify } from '../utils/slugify.js';
 import { brandPageH1, brandSummaryText } from '../utils/techSpecBrandHeading.js';
@@ -301,6 +301,7 @@ export function renderFicheBody(d: Doc, similar: SimilarModel[] = [], versions: 
     [block.priceLabel, block.price],
     ['Disponibilité', block.availability],
     ['Concessionnaire', block.dealer],
+    [TECH_SPEC_DESIGNATION_LABEL, block.designation],
   ].filter(([, v]) => v).map(([l, v]) => `<tr><th scope="row">${escapeHtml(String(l))}</th><td>${escapeHtml(String(v))}</td></tr>`).join('\n');
   const priceSection = priceRows ? `<section>
 <h2>${TECH_SPEC_PRICE_LABEL}</h2>
@@ -354,6 +355,7 @@ ${photos.map((p, i) => `<img src="${escapeHtml(rewriteImageHost(p, photoTitle))}
   return `<nav aria-label="Fil d'Ariane"><a href="/">Accueil</a> › <a href="/fiches-techniques">Fiches techniques</a>${brandSlug ? ` › <a href="/fiches-techniques/${brandSlug}">${escapeHtml(String(d.brand))}</a>` : ''} › ${escapeHtml(name)}</nav>
 <h1>${escapeHtml(name)}</h1>
 ${photosSection}
+${techSpecLeadPrice(block) ? `<p>${escapeHtml(techSpecLeadPrice(block)!)}</p>` : ''}
 ${priceSection}
 ${rows ? `<h2>Caractéristiques</h2>\n<table>\n<caption>Fiche technique ${escapeHtml(name)}</caption>\n${rows}\n</table>` : ''}
 ${versionsSection}

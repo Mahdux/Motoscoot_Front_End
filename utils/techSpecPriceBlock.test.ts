@@ -20,6 +20,7 @@ test('price block of a 125 scooter: dated price row, availability, dealer, 125 p
     price: '9 000 DT TTC',
     availability: 'Commercialisé en Tunisie',
     dealer: 'Megacycle (Sousse)',
+    designation: null,
     pricesLink: { href: '/prix/scooter-125-tunisie', label: 'Prix des scooters 125 neufs en Tunisie' },
   });
 });
