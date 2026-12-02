@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { getUrlFromState } from '../utils/urlUtils';
 import Newsletter from './Newsletter';
 import { FOOTER_INFO_LINKS } from '../utils/footerLinks';
+import GoogleFavoriteLink from './common/GoogleFavoriteLink';
 
 interface FooterProps {
   onNavigate?: (view: string) => void;
@@ -61,6 +62,7 @@ const Footer: React.FC<FooterProps> = () => {
                 </a>
               ))}
             </div>
+            <GoogleFavoriteLink tone="dark" />
           </div>
 
           {/* Quick Links */}
