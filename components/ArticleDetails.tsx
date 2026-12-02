@@ -34,6 +34,7 @@ import SocialShareModal, { shareNatively, shareTo, type ShareContent } from './c
 import { isThinContent, THIN_CONTENT_ROBOTS, demoteBodyH1, prepareBodyImages, realAuthorName, ORGANIZATION_NODE, titleFitsBrandSuffix } from '../utils/editorial';
 import { PageBreadcrumb } from './ui/PageBreadcrumb';
 import { useContentView } from '../hooks/useContentView';
+import GoogleFavoriteLink from './common/GoogleFavoriteLink';
 
 interface ArticleDetailsProps extends BasePageProps {
   articleId: number;
@@ -308,6 +309,13 @@ const ArticleDetails: React.FC<ArticleDetailsProps> = ({
                             <span className="flex items-center gap-1.5"><Clock size={13} /> {article.readTime} de lecture</span>
                         </div>
                     </div>
+                </div>
+
+                {/* Google « Favoris »: readers who add the site see it more
+                    often in Google's AI answers and Top Stories. */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3 pb-8">
+                    <p className="text-sm text-gray-600 font-medium">Retrouvez nos articles en priorité dans Google :</p>
+                    <GoogleFavoriteLink tone="light" className="self-start" />
                 </div>
 
                 {/* Tags */}
