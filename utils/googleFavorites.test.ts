@@ -7,10 +7,10 @@ import { GOOGLE_FAVORITES_URL } from './googleFavorites';
 // « The AI search conversation » post. Plain deeplink, no Google script.
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-test('the favorites link targets the canonical host, never a path', () => {
+test('the favorites link searches the bare domain (the www form finds nothing)', () => {
   const url = new URL(GOOGLE_FAVORITES_URL);
   assert.equal(url.origin + url.pathname, 'https://www.google.com/preferences/favorites');
-  assert.equal(url.searchParams.get('q'), 'www.moto-scoot.tn');
+  assert.equal(url.searchParams.get('q'), 'moto-scoot.tn');
 });
 
 test('footer and articles show the shared link, without the Google script', () => {
