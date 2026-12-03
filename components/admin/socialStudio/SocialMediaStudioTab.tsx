@@ -22,6 +22,7 @@ import { buildExportJson, canvasToPng, downloadBlob, exportBaseName } from './st
 import { StatsPanel, type RankingStatus } from './StatsPanel';
 import { VersusPanel, type CatalogStatus } from './VersusPanel';
 import { Field, Section, Slider, SmallButton, Toggle, inputCls } from './StudioControls';
+import { useConfirm } from '../ConfirmDialog';
 
 const LOGO_SRC = '/social-studio/logo-m.png';
 
@@ -86,7 +87,7 @@ const CommonSections: React.FC<{
   const inline = b.footerLayout === 'inline';
   return (
     <>
-      <Section title="Bandeau publicitaire commun">
+      <Section title="04 · Bandeau publicitaire commun">
         <Toggle label="Afficher le bandeau" checked={b.footer} onChange={(v) => setBanner({ footer: v })} />
         <Field label="Disposition">
           {(id) => (
@@ -136,18 +137,23 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
   const [report, setReport] = useState<RenderReport | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const { confirm, dialog: confirmDialog } = useConfirm(); // same dialog as the other admin tabs
 
   /* Rankings — the latest filter wins; older answers are aborted/ignored. */
   const [ranking, setRanking] = useState<RankingStatus>({ status: 'loading' });
   const [rankingTick, setRankingTick] = useState(0);
   const f = state.statsFilter;
+  const shownKind = useRef(f.kind); // brands or models: what the ranking on screen lists
   useEffect(() => {
     if (f.period === 'custom' && (!f.from || !f.to || f.from > f.to)) { setRanking({ status: 'invalid', message: 'Dates invalides : la date de début doit précéder la date de fin.' }); return; }
     if (f.period === 'specific' && !/^\d{4}-\d{2}$/.test(f.month)) { setRanking({ status: 'invalid', message: 'Choisissez un mois.' }); return; }
     const ctl = new AbortController();
-    setRanking({ status: 'loading' });
+    // Keep what is on screen until the new answer arrives (export stays blocked meanwhile),
+    // unless it lists the other kind: brands under a "models" title would be wrong.
+    const keep = shownKind.current === f.kind;
+    setRanking((prev) => ({ status: 'loading', previous: !keep ? undefined : prev.status === 'ok' ? prev.data : prev.status === 'loading' ? prev.previous : undefined }));
     data.rankings({ ...f, timezone: 'Africa/Tunis', limit: 10 }, ctl.signal)
-      .then((res) => { if (!ctl.signal.aborted) setRanking({ status: 'ok', data: res }); })
+      .then((res) => { if (!ctl.signal.aborted) { shownKind.current = f.kind; setRanking({ status: 'ok', data: res }); } })
       .catch((e) => { if (!ctl.signal.aborted) setRanking({ status: 'error', message: e?.message || 'requête impossible' }); });
     return () => ctl.abort();
   }, [data, f.kind, f.period, f.month, f.from, f.to, f.category, rankingTick]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -177,7 +183,7 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
   const fmt = FORMATS[format];
 
   /* Everything the engine needs, derived from the state. */
-  const versusSides = useMemo(() => state.versus.sides.map((side: VehicleSide, i): VersusSideInput & { state: string } => {
+  const versusSides = useMemo(() => state.versus.sides.map((side: VehicleSide, i): VersusSideInput & { state: string; errors: string[] } => {
     const tag = i ? 'B' : 'A';
     const entry = getImage(side.fields.photo?.src);
     let imageError: string | null = null;
@@ -187,7 +193,13 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
     else if (entry?.status === 'loading') { imageError = `Photo du véhicule ${tag} en cours de chargement`; label = 'Chargement de la photo…'; }
     else if (entry?.status === 'error') { imageError = `Photo du véhicule ${tag} indisponible (refusée par son serveur ou sans autorisation CORS) : importez-la en fiche manuelle.`; label = 'Photo indisponible.'; }
     else if (entry?.img) label = `Photo ${side.fields.photo.origin === 'upload' ? 'importée' : 'du catalogue'} · ${entry.img.naturalWidth} × ${entry.img.naturalHeight} px (proportions conservées)`;
-    return { name: side.fields.name, year: side.fields.year, image: entry?.status === 'ok' ? entry.img : null, imageError, specs: side.fields.specs, state: label };
+    const unselected = side.mode === 'catalog' && !side.catalogId;
+    // Shown inside the vehicle's own block (the summary under the preview keeps them all).
+    const errors = [
+      ...(!side.fields.name.trim() && !unselected ? [`Nom du véhicule ${tag} requis`] : []),
+      ...(imageError && entry?.status !== 'loading' ? [imageError] : []),
+    ];
+    return { name: side.fields.name, year: side.fields.year, image: entry?.status === 'ok' ? entry.img : null, imageError, unselected, specs: side.fields.specs, state: label, errors };
   }), [state.versus.sides, getImage, imagesVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const winners = useMemo(() => {
@@ -199,14 +211,14 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
     const draft = state.drafts[state.module][format];
     const base = { format, safe: draft.safe, margins: state.margins[format], rtl: state.rtl, guides, banner: draft.banner };
     if (state.module === 'stats') {
-      const ok = ranking.status === 'ok';
+      const shown = ranking.status === 'ok' ? ranking.data : ranking.status === 'loading' ? ranking.previous : undefined;
       return drawStats(ctx, {
         ...base,
         comp: state.drafts.stats[format].composition,
         kind: state.statsFilter.kind,
-        rows: ok ? ranking.data.items.map((r) => ({ label: r.label, percentage: r.percentage })) : [],
-        periodLabel: ok ? ranking.data.periodLabel : '',
-        available: ok && ranking.data.items.length > 0,
+        rows: shown ? shown.items.map((r) => ({ label: r.label, percentage: r.percentage })) : [],
+        periodLabel: shown ? shown.periodLabel : '',
+        available: !!shown && shown.items.length > 0,
         logo: logo?.status === 'ok' ? (logo.img as Img) : null,
       });
     }
@@ -322,6 +334,7 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h2 className="text-xl font-black text-slate-900">Social Media Studio <span className="text-orange-600">V3.18</span></h2>
@@ -363,6 +376,7 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
                   )}
                 </Field>
                 <SmallButton tone="primary" disabled={!canExport} onClick={exportPng} aria-describedby="studio-export-status">
+                <SmallButton tone="primary" disabled={!canExport} onClick={exportPng}>
                   {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Exporter PNG
                 </SmallButton>
               </div>
@@ -380,7 +394,7 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
                 height={fmt.height}
                 role="img"
                 aria-label={`Aperçu ${isStats ? 'Statistics' : 'Versus'} · ${fmt.label}`}
-                className="block h-auto max-w-full shadow-sm bg-white"
+                className={`block h-auto max-w-full shadow-sm bg-white transition-opacity duration-150 ${isStats && ranking.status === 'loading' && ranking.previous ? 'opacity-60' : ''}`}
                 style={{ width: 'auto', maxHeight: '72vh', aspectRatio: `${fmt.width} / ${fmt.height}` }}
               />
             </div>
@@ -399,7 +413,7 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
             <div className="flex flex-wrap gap-2">
               <SmallButton onClick={exportJson} disabled={busy}><FileJson size={14} /> Exporter JSON</SmallButton>
               <SmallButton onClick={() => dispatch({ type: 'resetPreset' })} title="Remet les réglages de ce studio et de ce format aux valeurs V3.18"><RotateCcw size={13} /> Réinitialiser ce preset</SmallButton>
-              <SmallButton tone="danger" onClick={() => { if (window.confirm('Réinitialiser tous les presets, marges et options des deux studios ? Les filtres et véhicules choisis sont conservés.')) dispatch({ type: 'resetAll' }); }}>Tout réinitialiser</SmallButton>
+              <SmallButton tone="danger" onClick={async () => { if (await confirm({ title: 'Tout réinitialiser ?', message: 'Les presets, marges et options des deux studios reviennent aux valeurs V3.18. Les filtres et les véhicules choisis sont conservés.', confirmLabel: 'Tout réinitialiser', variant: 'warning' })) dispatch({ type: 'resetAll' }); }}>Tout réinitialiser</SmallButton>
             </div>
             <p className="text-[11px] text-slate-500">Safe Zones {draft.safe ? 'activées' : 'désactivées (marges manuelles)'} pour {isStats ? 'Statistics' : 'Versus'} · {fmt.label}.</p>
           </div>
@@ -421,6 +435,7 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
               data={state.versus}
               catalog={catalog}
               photoStates={[versusSides[0].state, versusSides[1].state]}
+              sideErrors={[versusSides[0].errors, versusSides[1].errors]}
               dispatch={dispatch}
               onRetryCatalog={() => setCatalogTick((n) => n + 1)}
             />

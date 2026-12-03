@@ -421,6 +421,18 @@ test('Versus: missing photo, same model, no criterion block the export', () => {
   assert.ok(drawVersus(fakeCtx(), none).errors.includes('Sélectionner au moins un critère'));
 });
 
+test('Versus: a catalogue side not chosen yet gives one message, not « Nom requis » on top', () => {
+  const unpicked = versusInput('ip');
+  unpicked.sides[0] = { ...unpicked.sides[0], name: '', image: null, imageError: 'Choisir un modèle A du catalogue', unselected: true };
+  const errors = drawVersus(fakeCtx(), unpicked).errors;
+  assert.ok(errors.includes('Choisir un modèle A du catalogue'));
+  assert.ok(!errors.includes('Nom du véhicule A requis'));
+  // A manual side without a name still needs one.
+  const manual = versusInput('ip');
+  manual.sides[1] = { ...manual.sides[1], name: '  ' };
+  assert.ok(drawVersus(fakeCtx(), manual).errors.includes('Nom du véhicule B requis'));
+});
+
 test('7 formats × 2 modules with default presets: report, never a crash', () => {
   const summary: string[] = [];
   for (const f of FORMAT_ORDER) {
