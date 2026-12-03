@@ -86,7 +86,7 @@ const CommonSections: React.FC<{
   const inline = b.footerLayout === 'inline';
   return (
     <>
-      <Section title="Bandeau publicitaire commun">
+      <Section title="04 · Bandeau publicitaire commun">
         <Toggle label="Afficher le bandeau" checked={b.footer} onChange={(v) => setBanner({ footer: v })} />
         <Field label="Disposition">
           {(id) => (
