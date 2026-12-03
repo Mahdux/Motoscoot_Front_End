@@ -387,7 +387,6 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
                   )}
                 </Field>
                 <SmallButton tone="primary" disabled={!canExport} onClick={exportPng} aria-describedby="studio-export-status">
-                <SmallButton tone="primary" disabled={!canExport} onClick={exportPng}>
                   {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Exporter PNG
                 </SmallButton>
               </div>
