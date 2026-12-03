@@ -27,6 +27,7 @@ import {
   Building2,
   Code2,
   Sparkles,
+  Share2,
 } from 'lucide-react';
 import { BasePageProps } from '../../types';
 import { useAdminAccess, useAdminStats } from '../../hooks/useAdmin';
@@ -51,9 +52,10 @@ import ImportersTab from './ImportersTab';
 import AppearanceTab from './AppearanceTab';
 import DeveloperTab from './DeveloperTab';
 import SeoTab from './SeoTab';
+import SocialMediaStudioTab from './socialStudio/SocialMediaStudioTab';
 
 type TabKey =
-  | 'overview' | 'audience' | 'ads' | 'users' | 'reviews' | 'garages' | 'reports'
+  | 'overview' | 'audience' | 'social-studio' | 'ads' | 'users' | 'reviews' | 'garages' | 'reports'
   | 'ad-campaigns' | 'faq' | 'contact' | 'newsletter' | 'reference'
   | 'articles' | 'tips' | 'tech-specs' | 'importers' | 'appearance' | 'seo' | 'developer';
 
@@ -208,6 +210,7 @@ const SuperAdminDashboard: React.FC<BasePageProps> = ({ onNavigate, onLogout, on
       items: [
         { key: 'overview', label: "Vue d'ensemble", icon: LayoutDashboard, description: 'KPIs et activité récente' },
         { key: 'audience', label: 'Audience', icon: Globe2, description: 'Visiteurs et trafic' },
+        { key: 'social-studio', label: 'Social Media Studio', icon: Share2, description: 'Visuels Top 10 et Versus (PNG)' },
       ],
     },
     {
@@ -440,6 +443,7 @@ const SuperAdminDashboard: React.FC<BasePageProps> = ({ onNavigate, onLogout, on
         <div className="p-3 md:p-8 max-w-[1600px] mx-auto pb-[env(safe-area-inset-bottom)]">
           {activeTab === 'overview'     && <OverviewTab />}
           {activeTab === 'audience'     && <AudienceTab />}
+          {activeTab === 'social-studio' && <SocialMediaStudioTab />}
           {activeTab === 'ads'          && <ListingsTab onPreview={(id) => onNavigate?.('listing-details', { id })} />}
           {activeTab === 'users'        && <UsersTab />}
           {activeTab === 'reviews'      && <SiteReviewsTab />}

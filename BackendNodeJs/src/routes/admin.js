@@ -170,6 +170,11 @@ router.delete('/reference/colors/:id', ref.deleteColor);
 const adminBrands = require('../controllers/adminBrandsController');
 router.get('/catalog-popularity', adminBrands.getCatalogPopularity);
 
+// Social Media Studio (Pilotage) — read-only catalogue + Top 10 consultations.
+const socialStudio = require('../controllers/socialStudioController');
+router.get('/social-studio/catalog', socialStudio.getCatalog);
+router.get('/social-studio/rankings', socialStudio.getRankings);
+
 // Articles (actualités) — list/add/edit are staff routes at the top of this
 // file; deletion stays admin-only.
 router.delete('/articles/:id', articlesCtrl.remove);
