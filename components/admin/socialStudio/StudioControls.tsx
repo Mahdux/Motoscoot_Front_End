@@ -66,16 +66,17 @@ export const ColorField: React.FC<{ label: string; value: string; onChange: (v: 
 );
 
 export const SmallButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'primary' | 'plain' | 'danger' }> = ({ tone = 'plain', className = '', ...rest }) => {
+  // hover: mouse only (hoverOnlyWhenSupported); enabled:active: = under the finger, on touch too.
   const tones = {
-    primary: 'bg-orange-600 text-white hover:bg-orange-700 border-orange-600',
-    plain: 'bg-white text-slate-800 hover:bg-slate-50 border-slate-300',
-    danger: 'bg-white text-red-700 hover:bg-red-50 border-red-200',
+    primary: 'bg-orange-600 text-white hover:bg-orange-700 enabled:active:bg-orange-800 border-orange-600',
+    plain: 'bg-white text-slate-800 hover:bg-slate-50 enabled:active:bg-slate-100 border-slate-300',
+    danger: 'bg-white text-red-700 hover:bg-red-50 enabled:active:bg-red-100 border-red-200',
   } as const;
   return (
     <button
       type="button"
       {...rest}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${tones[tone]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-bold transition duration-100 ease-out enabled:active:scale-[0.97] motion-reduce:enabled:active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${tones[tone]} ${className}`}
     />
   );
 };
