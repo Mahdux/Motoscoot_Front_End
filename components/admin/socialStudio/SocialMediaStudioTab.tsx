@@ -177,7 +177,7 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
   const fmt = FORMATS[format];
 
   /* Everything the engine needs, derived from the state. */
-  const versusSides = useMemo(() => state.versus.sides.map((side: VehicleSide, i): VersusSideInput & { state: string } => {
+  const versusSides = useMemo(() => state.versus.sides.map((side: VehicleSide, i): VersusSideInput & { state: string; errors: string[] } => {
     const tag = i ? 'B' : 'A';
     const entry = getImage(side.fields.photo?.src);
     let imageError: string | null = null;
@@ -187,7 +187,13 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
     else if (entry?.status === 'loading') { imageError = `Photo du véhicule ${tag} en cours de chargement`; label = 'Chargement de la photo…'; }
     else if (entry?.status === 'error') { imageError = `Photo du véhicule ${tag} indisponible (refusée par son serveur ou sans autorisation CORS) : importez-la en fiche manuelle.`; label = 'Photo indisponible.'; }
     else if (entry?.img) label = `Photo ${side.fields.photo.origin === 'upload' ? 'importée' : 'du catalogue'} · ${entry.img.naturalWidth} × ${entry.img.naturalHeight} px (proportions conservées)`;
-    return { name: side.fields.name, year: side.fields.year, image: entry?.status === 'ok' ? entry.img : null, imageError, specs: side.fields.specs, state: label };
+    const unselected = side.mode === 'catalog' && !side.catalogId;
+    // Shown inside the vehicle's own block (the summary under the preview keeps them all).
+    const errors = [
+      ...(!side.fields.name.trim() && !unselected ? [`Nom du véhicule ${tag} requis`] : []),
+      ...(imageError && entry?.status !== 'loading' ? [imageError] : []),
+    ];
+    return { name: side.fields.name, year: side.fields.year, image: entry?.status === 'ok' ? entry.img : null, imageError, unselected, specs: side.fields.specs, state: label, errors };
   }), [state.versus.sides, getImage, imagesVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const winners = useMemo(() => {
@@ -366,6 +372,7 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
               data={state.versus}
               catalog={catalog}
               photoStates={[versusSides[0].state, versusSides[1].state]}
+              sideErrors={[versusSides[0].errors, versusSides[1].errors]}
               dispatch={dispatch}
               onRetryCatalog={() => setCatalogTick((n) => n + 1)}
             />

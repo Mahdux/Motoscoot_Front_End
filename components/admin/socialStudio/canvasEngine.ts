@@ -559,6 +559,8 @@ export interface VersusSideInput {
   image: Img | null;
   /** Message when the photo is missing / failed (blocks export). */
   imageError: string | null;
+  /** No vehicle picked yet (catalogue side): imageError already says so, no "name required" on top. */
+  unselected?: boolean;
   specs: Record<SpecKey, string>;
 }
 
@@ -598,7 +600,7 @@ export function drawVersus(ctx: Ctx, input: VersusInput): RenderReport {
 
   input.sides.forEach((s, i) => {
     const tag = i ? 'B' : 'A';
-    if (!s.name.trim()) p.errors.push(`Nom du véhicule ${tag} requis`);
+    if (!s.name.trim() && !s.unselected) p.errors.push(`Nom du véhicule ${tag} requis`);
     if (s.imageError) p.errors.push(s.imageError);
   });
   const rows = SPEC_DEFS.filter((d) => c.enabledSpecs[d.key]);
