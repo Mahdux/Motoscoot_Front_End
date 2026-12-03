@@ -7,7 +7,8 @@ import type { RankingResult } from './studioDataContract';
 import { ColorField, Field, Section, Slider, SmallButton, Toggle, inputCls } from './StudioControls';
 
 export type RankingStatus =
-  | { status: 'loading' }
+  /** previous: the last ranking shown, kept on screen (dimmed) while the next one loads. */
+  | { status: 'loading'; previous?: RankingResult }
   | { status: 'invalid'; message: string }
   | { status: 'error'; message: string }
   | { status: 'ok'; data: RankingResult };
@@ -25,6 +26,9 @@ export const StatsPanel: React.FC<{
   const c = draft.composition;
   const setFilter = (patch: Partial<StatsFilter>) => dispatch({ type: 'setStatsFilter', patch });
   const setComp = (patch: Partial<Omit<StatsDraft['composition'], 'controls'>>) => dispatch({ type: 'setStatsComposition', patch });
+  // While a new filter loads, the previous table stays in place (dimmed): no jump of the settings below.
+  const stale = ranking.status === 'loading' && ranking.previous ? ranking.previous : null;
+  const shown = ranking.status === 'ok' ? ranking.data : stale;
 
   return (
     <>
@@ -66,7 +70,7 @@ export const StatsPanel: React.FC<{
         </Field>
 
         <div aria-live="polite" className="text-xs">
-          {ranking.status === 'loading' && <p className="flex items-center gap-1.5 text-slate-600"><Loader2 size={13} className="animate-spin" /> Chargement des consultations…</p>}
+          {ranking.status === 'loading' && <p className="flex items-center gap-1.5 text-slate-600"><Loader2 size={13} className="animate-spin" /> {stale ? 'Mise à jour des consultations…' : 'Chargement des consultations…'}</p>}
           {ranking.status === 'invalid' && <p className="text-amber-700">{ranking.message}</p>}
           {ranking.status === 'error' && (
             <div className="flex items-start justify-between gap-2 text-red-700">
@@ -83,11 +87,11 @@ export const StatsPanel: React.FC<{
             </p>
           )}
         </div>
-        {ranking.status === 'ok' && ranking.data.items.length > 0 && (
-          <table className="w-full text-xs">
+        {shown && shown.items.length > 0 && (
+          <table aria-busy={stale ? true : undefined} className={`w-full text-xs transition-opacity duration-150 ${stale ? 'opacity-50' : ''}`}>
             <thead><tr className="text-left text-slate-500"><th className="font-semibold py-1">#</th><th className="font-semibold">{filter.kind === 'brands' ? 'Marque' : 'Modèle'}</th><th className="font-semibold text-right">Consult.</th><th className="font-semibold text-right">Part</th></tr></thead>
             <tbody>
-              {ranking.data.items.map((r, i) => (
+              {shown.items.map((r, i) => (
                 <tr key={r.id} className="border-t border-slate-100">
                   <td className="py-1 tabular-nums">{i + 1}</td>
                   <td className="font-semibold text-slate-900">{r.label}</td>

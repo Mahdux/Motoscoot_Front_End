@@ -141,13 +141,17 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
   const [ranking, setRanking] = useState<RankingStatus>({ status: 'loading' });
   const [rankingTick, setRankingTick] = useState(0);
   const f = state.statsFilter;
+  const shownKind = useRef(f.kind); // brands or models: what the ranking on screen lists
   useEffect(() => {
     if (f.period === 'custom' && (!f.from || !f.to || f.from > f.to)) { setRanking({ status: 'invalid', message: 'Dates invalides : la date de début doit précéder la date de fin.' }); return; }
     if (f.period === 'specific' && !/^\d{4}-\d{2}$/.test(f.month)) { setRanking({ status: 'invalid', message: 'Choisissez un mois.' }); return; }
     const ctl = new AbortController();
-    setRanking({ status: 'loading' });
+    // Keep what is on screen until the new answer arrives (export stays blocked meanwhile),
+    // unless it lists the other kind: brands under a "models" title would be wrong.
+    const keep = shownKind.current === f.kind;
+    setRanking((prev) => ({ status: 'loading', previous: !keep ? undefined : prev.status === 'ok' ? prev.data : prev.status === 'loading' ? prev.previous : undefined }));
     data.rankings({ ...f, timezone: 'Africa/Tunis', limit: 10 }, ctl.signal)
-      .then((res) => { if (!ctl.signal.aborted) setRanking({ status: 'ok', data: res }); })
+      .then((res) => { if (!ctl.signal.aborted) { shownKind.current = f.kind; setRanking({ status: 'ok', data: res }); } })
       .catch((e) => { if (!ctl.signal.aborted) setRanking({ status: 'error', message: e?.message || 'requête impossible' }); });
     return () => ctl.abort();
   }, [data, f.kind, f.period, f.month, f.from, f.to, f.category, rankingTick]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -199,14 +203,14 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
     const draft = state.drafts[state.module][format];
     const base = { format, safe: draft.safe, margins: state.margins[format], rtl: state.rtl, guides, banner: draft.banner };
     if (state.module === 'stats') {
-      const ok = ranking.status === 'ok';
+      const shown = ranking.status === 'ok' ? ranking.data : ranking.status === 'loading' ? ranking.previous : undefined;
       return drawStats(ctx, {
         ...base,
         comp: state.drafts.stats[format].composition,
         kind: state.statsFilter.kind,
-        rows: ok ? ranking.data.items.map((r) => ({ label: r.label, percentage: r.percentage })) : [],
-        periodLabel: ok ? ranking.data.periodLabel : '',
-        available: ok && ranking.data.items.length > 0,
+        rows: shown ? shown.items.map((r) => ({ label: r.label, percentage: r.percentage })) : [],
+        periodLabel: shown ? shown.periodLabel : '',
+        available: !!shown && shown.items.length > 0,
         logo: logo?.status === 'ok' ? (logo.img as Img) : null,
       });
     }
@@ -322,7 +326,7 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
                 height={fmt.height}
                 role="img"
                 aria-label={`Aperçu ${isStats ? 'Statistics' : 'Versus'} · ${fmt.label}`}
-                className="block h-auto max-w-full shadow-sm bg-white"
+                className={`block h-auto max-w-full shadow-sm bg-white transition-opacity duration-150 ${isStats && ranking.status === 'loading' && ranking.previous ? 'opacity-60' : ''}`}
                 style={{ width: 'auto', maxHeight: '72vh', aspectRatio: `${fmt.width} / ${fmt.height}` }}
               />
             </div>
