@@ -285,8 +285,13 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
   const canExport = !busy && !exporting && blocking.length === 0;
   const rankingData = ranking.status === 'ok' ? ranking.data : null;
 
+  /* Last successful export, cleared as soon as a setting changes. */
+  const [exported, setExported] = useState<{ kind: 'PNG' | 'JSON'; name: string } | null>(null);
+  useEffect(() => setExported(null), [state]);
+
   const exportPng = async () => {
     setExportError(null);
+    setExported(null);
     setExporting(true);
     try {
       const cv = document.createElement('canvas');
@@ -297,7 +302,9 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
       const r = render(ctx, false); // never the guides
       if (r.errors.length) throw new Error(`À corriger : ${r.errors.join(' · ')}`);
       if (cv.width !== fmt.width || cv.height !== fmt.height) throw new Error('Dimensions d’export inattendues.');
-      downloadBlob(await canvasToPng(cv), `${exportBaseName(state, rankingData)}.png`);
+      const name = `${exportBaseName(state, rankingData)}.png`;
+      downloadBlob(await canvasToPng(cv), name);
+      setExported({ kind: 'PNG', name });
     } catch (e: any) {
       setExportError(e?.message || 'Export impossible.');
     } finally {
@@ -307,8 +314,19 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
 
   const exportJson = () => {
     const json = buildExportJson(state, rankingData, { errors: blocking, warnings: report?.warnings || [] });
-    downloadBlob(new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' }), `${exportBaseName(state, rankingData)}.json`);
+    const name = `${exportBaseName(state, rankingData)}.json`;
+    downloadBlob(new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' }), name);
+    setExportError(null);
+    setExported({ kind: 'JSON', name });
   };
+
+  /* One short export status, shown next to the export button and in the phone bar. */
+  const exportStatus = exporting ? { text: 'Export en cours…', cls: 'text-slate-600' }
+    : exportError ? { text: 'Export impossible', cls: 'text-red-700' }
+    : busy ? { text: 'Préparation…', cls: 'text-slate-600' }
+    : blocking.length > 0 ? { text: `${blocking.length} point${blocking.length > 1 ? 's' : ''} à corriger`, cls: 'text-red-700' }
+    : exported ? { text: `${exported.kind} exporté`, cls: 'text-emerald-700' }
+    : { text: 'Prêt à exporter', cls: 'text-emerald-700' };
 
   const isStats = state.module === 'stats';
   const draft = state.drafts[state.module][format];
@@ -357,11 +375,17 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
                     </select>
                   )}
                 </Field>
+                <SmallButton tone="primary" disabled={!canExport} onClick={exportPng} aria-describedby="studio-export-status">
                 <SmallButton tone="primary" disabled={!canExport} onClick={exportPng}>
                   {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Exporter PNG
                 </SmallButton>
               </div>
             </div>
+            {/* Why the button is greyed out, or that the file is ready: right under it, not below the preview. */}
+            <p id="studio-export-status" className={`-mt-1.5 flex text-xs font-semibold xl:justify-end ${exportStatus.cls}`}>
+              {exportStatus.text}
+              <span className="sr-only" aria-live="polite">{exported ? `Fichier exporté : ${exported.name}` : ''}</span>
+            </p>
             <div className="rounded-xl bg-slate-100 p-2 flex justify-center">
               <canvas
                 ref={canvasRef}
@@ -440,16 +464,10 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
             />
             <span className="min-w-0">
               <span className="block text-sm font-bold text-slate-900">Voir l’aperçu</span>
-              <span className={`block truncate text-xs ${exportError || (!busy && blocking.length > 0) ? 'text-red-700' : busy || exporting ? 'text-slate-600' : 'text-emerald-700'}`}>
-                {exporting ? 'Export en cours…'
-                  : exportError ? 'Export impossible'
-                  : busy ? 'Préparation…'
-                  : blocking.length > 0 ? `${blocking.length} point${blocking.length > 1 ? 's' : ''} à corriger`
-                  : 'Prêt à exporter'}
-              </span>
+              <span className={`block truncate text-xs ${exportStatus.cls}`}>{exportStatus.text}</span>
             </span>
           </button>
-          <SmallButton tone="primary" className="min-h-11 shrink-0" disabled={!canExport} onClick={exportPng}>
+          <SmallButton tone="primary" className="min-h-11 shrink-0" disabled={!canExport} onClick={exportPng} aria-describedby="studio-export-status">
             {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Exporter PNG
           </SmallButton>
         </div>
