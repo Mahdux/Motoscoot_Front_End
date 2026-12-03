@@ -145,7 +145,9 @@ export type StudioAction =
   | { type: 'blankSide'; side: 0 | 1 }
   | { type: 'restoreDraft'; side: 0 | 1 }
   | { type: 'swapSides' }
-  | { type: 'catalogLoaded'; category: 'SCOOTER' | 'MOTO'; models: CatalogModel[] };
+  | { type: 'catalogLoaded'; category: 'SCOOTER' | 'MOTO'; models: CatalogModel[] }
+  /** "Annuler" after a reset: puts back the state from just before it. */
+  | { type: 'restoreState'; state: StudioState };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -214,6 +216,8 @@ export function studioReducer(s: StudioState, a: StudioAction): StudioState {
       const init = createInitialState();
       return { ...init, module: m, format: f, statsFilter: s.statsFilter, versus: s.versus };
     }
+    case 'restoreState':
+      return a.state;
     case 'setRtl':
       return { ...s, rtl: a.rtl };
     case 'setGuides':
