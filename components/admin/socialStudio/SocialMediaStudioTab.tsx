@@ -353,7 +353,7 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
           <p className="text-sm text-slate-600">Visuels prêts à publier à partir des données réelles du site. Export PNG / JSON, aucune publication automatique.</p>
         </div>
         <div role="tablist" aria-label="Modules" className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
-          {([['stats', 'Statistics Studio', 'Top 10 marques et modèles'], ['versus', 'Versus Studio', 'Comparatif technique']] as const).map(([key, label, sub]) => (
+          {([['stats', 'Statistiques'], ['versus', 'Comparatif']] as const).map(([key, label]) => (
             <button
               key={key}
               role="tab"
@@ -363,7 +363,6 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
               className={`px-3 py-1.5 rounded-lg text-left transition duration-100 ease-out active:scale-[0.98] motion-reduce:active:scale-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${state.module === key ? 'bg-orange-600 text-white active:bg-orange-700' : 'text-slate-700 hover:bg-slate-50 active:bg-slate-100'}`}
             >
               <span className="block text-sm font-bold">{label}</span>
-              <span className={`block text-[11px] ${state.module === key ? 'text-orange-100' : 'text-slate-500'}`}>{sub}</span>
             </button>
           ))}
         </div>
