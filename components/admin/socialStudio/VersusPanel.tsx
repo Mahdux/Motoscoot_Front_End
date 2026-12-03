@@ -1,6 +1,6 @@
 /** Versus Studio — sections 01 Véhicules, 02 Caractéristiques, 03 Composition. */
-import React, { useMemo, useState } from 'react';
-import { ArrowLeftRight, Loader2, RefreshCw } from 'lucide-react';
+import React, { useId, useMemo, useState } from 'react';
+import { AlertTriangle, ArrowLeftRight, Loader2, RefreshCw } from 'lucide-react';
 import { PHOTO_TYPES, SPEC_DEFS, VERSUS_CONTROLS, type VersusDraft } from './studioConfig';
 import type { CatalogModel } from './specValues';
 import type { StudioAction, VehicleSide, VersusData } from './studioState';
@@ -23,9 +23,12 @@ const SideSource: React.FC<{
   hasDraft: boolean;
   catalog: CatalogStatus;
   photoState: string;
+  errors: string[];
   dispatch: React.Dispatch<StudioAction>;
-}> = ({ i, side, other, hasDraft, catalog, photoState, dispatch }) => {
+}> = ({ i, side, other, hasDraft, catalog, photoState, errors, dispatch }) => {
   const tag = i ? 'B' : 'A';
+  const errorsId = useId();
+  const describedBy = errors.length ? errorsId : undefined;
   const [search, setSearch] = useState('');
   const [uploadError, setUploadError] = useState<string | null>(null);
   const models = catalog.status === 'ok' ? catalog.models : [];
@@ -51,7 +54,7 @@ const SideSource: React.FC<{
 
   const provenance = side.mode === 'manual'
     ? side.record ? `Saisie libre · copie locale de la fiche ${side.record.brand} ${side.record.model} · ne modifie pas le site` : 'Saisie libre · ne modifie pas le site'
-    : side.record ? `Fiche catalogue${side.record.updated_at ? ` · mise à jour le ${new Date(side.record.updated_at).toLocaleDateString('fr-FR')}` : ''}` : 'Sélectionnez un modèle.';
+    : side.record ? `Fiche catalogue${side.record.updated_at ? ` · mise à jour le ${new Date(side.record.updated_at).toLocaleDateString('fr-FR')}` : ''}` : '';
 
   return (
     <fieldset className="rounded-xl border border-slate-200 p-3 space-y-2">
@@ -76,6 +79,8 @@ const SideSource: React.FC<{
                 className={inputCls}
                 value={side.catalogId || ''}
                 disabled={catalog.status !== 'ok'}
+                aria-invalid={side.mode === 'catalog' && !side.catalogId && errors.length > 0 ? true : undefined}
+                aria-describedby={describedBy}
                 onChange={(e) => dispatch({ type: 'selectModel', side: i, model: models.find((m) => m.id === e.target.value) || null })}
               >
                 <option value="">{catalog.status === 'loading' ? 'Chargement…' : `Choisir un modèle… (${filtered.length})`}</option>
@@ -87,9 +92,16 @@ const SideSource: React.FC<{
           </Field>
         </>
       )}
-      <p className="text-[11px] text-slate-500">{provenance}</p>
+      {provenance && <p className="text-[11px] text-slate-500">{provenance}</p>}
+      {errors.length > 0 && (
+        <ul id={errorsId} className="space-y-1 text-xs text-red-700">
+          {errors.map((e) => (
+            <li key={e} className="flex items-start gap-1.5"><AlertTriangle size={13} className="shrink-0 mt-px" aria-hidden="true" />{e}</li>
+          ))}
+        </ul>
+      )}
       <div className="grid grid-cols-[1fr_88px] gap-2">
-        <Field label="Nom affiché">{(id) => <input id={id} className={inputCls} value={side.fields.name} readOnly={readOnly} onChange={(e) => dispatch({ type: 'setSideField', side: i, patch: { name: e.target.value } })} />}</Field>
+        <Field label="Nom affiché">{(id) => <input id={id} className={inputCls} value={side.fields.name} readOnly={readOnly} aria-describedby={describedBy} aria-invalid={!readOnly && !side.fields.name.trim() ? true : undefined} onChange={(e) => dispatch({ type: 'setSideField', side: i, patch: { name: e.target.value } })} />}</Field>
         <Field label="Millésime">{(id) => <input id={id} className={inputCls} value={side.fields.year} readOnly={readOnly} onChange={(e) => dispatch({ type: 'setSideField', side: i, patch: { year: e.target.value } })} />}</Field>
       </div>
       {side.mode === 'manual' && (
@@ -114,9 +126,10 @@ export const VersusPanel: React.FC<{
   data: VersusData;
   catalog: CatalogStatus;
   photoStates: [string, string];
+  sideErrors: [string[], string[]];
   dispatch: React.Dispatch<StudioAction>;
   onRetryCatalog: () => void;
-}> = ({ draft, data, catalog, photoStates, dispatch, onRetryCatalog }) => {
+}> = ({ draft, data, catalog, photoStates, sideErrors, dispatch, onRetryCatalog }) => {
   const c = draft.composition;
   const setComp = (patch: Partial<Omit<VersusDraft['composition'], 'controls' | 'enabledSpecs'>>) => dispatch({ type: 'setVersusComposition', patch });
   const [a, b] = data.sides;
@@ -142,9 +155,9 @@ export const VersusPanel: React.FC<{
             </div>
           )}
         </div>
-        <SideSource i={0} side={a} other={b} hasDraft={!!data.manualDrafts[0]} catalog={catalog} photoState={photoStates[0]} dispatch={dispatch} />
+        <SideSource i={0} side={a} other={b} hasDraft={!!data.manualDrafts[0]} catalog={catalog} photoState={photoStates[0]} errors={sideErrors[0]} dispatch={dispatch} />
         <SmallButton onClick={() => dispatch({ type: 'swapSides' })} className="w-full"><ArrowLeftRight size={14} /> Inverser les véhicules</SmallButton>
-        <SideSource i={1} side={b} other={a} hasDraft={!!data.manualDrafts[1]} catalog={catalog} photoState={photoStates[1]} dispatch={dispatch} />
+        <SideSource i={1} side={b} other={a} hasDraft={!!data.manualDrafts[1]} catalog={catalog} photoState={photoStates[1]} errors={sideErrors[1]} dispatch={dispatch} />
       </Section>
 
       <Section title="02 · Caractéristiques">
