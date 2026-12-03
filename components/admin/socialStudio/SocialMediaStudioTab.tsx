@@ -466,13 +466,13 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
       <div className="h-20 lg:hidden" aria-hidden="true" />
       <div
         inert={previewInView}
-        className={`lg:hidden fixed bottom-0 left-0 right-0 md:left-64 z-30 border-t border-slate-200 bg-white/95 backdrop-blur px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,23,42,0.08)] transition-transform duration-200 ease-out motion-reduce:transition-none ${previewInView ? 'translate-y-[calc(100%+1.5rem)]' : 'translate-y-0'}`}
+        className={`lg:hidden fixed bottom-0 left-0 right-0 md:left-64 z-30 border-t border-slate-200 bg-white/95 backdrop-blur px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,23,42,0.08)] transition-[transform,opacity] duration-200 ease-out motion-reduce:translate-y-0 motion-reduce:transition-opacity motion-reduce:duration-150 ${previewInView ? 'pointer-events-none translate-y-[calc(100%+1.5rem)] motion-reduce:opacity-0' : 'translate-y-0 opacity-100'}`}
       >
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={showPreview}
-            className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg pr-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+            className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg pr-2 text-left transition-colors duration-100 active:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
           >
             <canvas
               ref={thumbRef}
