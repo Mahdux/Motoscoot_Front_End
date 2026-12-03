@@ -99,7 +99,7 @@ export const StatsPanel: React.FC<{
           </table>
         )}
         <p className="text-[11px] text-slate-500">
-          Mesure : consultations des fiches techniques sur Moto-Scoot.tn (un visiteur par fiche et par jour, fuseau Africa/Tunis). Ce ne sont ni des ventes ni des parts de marché.
+          Mesure : consultations des fiches techniques sur Moto-Scoot.tn (un visiteur par modèle, toutes années confondues, et par jour, fuseau Africa/Tunis ; une marque = la somme de ses modèles). Ce ne sont ni des ventes ni des parts de marché.
         </p>
       </Section>
 
