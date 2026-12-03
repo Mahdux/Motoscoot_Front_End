@@ -223,6 +223,25 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
     });
   }, [state, format, ranking, logo, versusSides, winners, imagesVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /* Phones: the preview scrolls away while the settings below are adjusted.
+     A bottom bar then keeps a small copy of it and the export at hand. */
+  const thumbRef = useRef<HTMLCanvasElement>(null);
+  const [previewInView, setPreviewInView] = useState(true);
+  useEffect(() => {
+    const cv = canvasRef.current;
+    if (!cv || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setPreviewInView(e.isIntersecting && e.intersectionRatio >= 0.25), { threshold: [0, 0.25] });
+    io.observe(cv);
+    return () => io.disconnect();
+  }, []);
+  const showPreview = () => {
+    const cv = canvasRef.current;
+    if (!cv) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    cv.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+    cv.focus({ preventScroll: true }); // the bar hides itself: keep keyboard focus on the preview
+  };
+
   /* One draw per state change (after fonts/images are decoded). */
   useEffect(() => {
     const cv = canvasRef.current;
@@ -232,6 +251,15 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
     const ctx = cv.getContext('2d');
     if (!ctx) return;
     const r = render(ctx, state.guides);
+    // Same picture, small, for the phone bar (48 px high, drawn at 2x for sharp screens).
+    const thumb = thumbRef.current;
+    const tctx = thumb?.getContext('2d');
+    if (thumb && tctx) {
+      thumb.height = 96;
+      thumb.width = Math.round((96 * fmt.width) / fmt.height);
+      tctx.imageSmoothingQuality = 'high';
+      tctx.drawImage(cv, 0, 0, thumb.width, thumb.height);
+    }
     setReport((prev) => (prev && JSON.stringify(prev) === JSON.stringify(r) ? prev : r));
   }, [render, fmt.width, fmt.height, state.guides, fontsReady]);
 
@@ -318,6 +346,7 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
             <div className="rounded-xl bg-slate-100 p-2 flex justify-center">
               <canvas
                 ref={canvasRef}
+                tabIndex={-1}
                 width={fmt.width}
                 height={fmt.height}
                 role="img"
@@ -371,6 +400,41 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
             />
           )}
           <CommonSections state={state} dispatch={dispatch} />
+        </div>
+      </div>
+
+      {/* Phones and tablets: room for the bar below, so the last settings stay reachable. */}
+      <div className="h-20 lg:hidden" aria-hidden="true" />
+      <div
+        inert={previewInView}
+        className={`lg:hidden fixed bottom-0 left-0 right-0 md:left-64 z-30 border-t border-slate-200 bg-white/95 backdrop-blur px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,23,42,0.08)] transition-transform duration-200 ease-out motion-reduce:transition-none ${previewInView ? 'translate-y-[calc(100%+1.5rem)]' : 'translate-y-0'}`}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={showPreview}
+            className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg pr-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+          >
+            <canvas
+              ref={thumbRef}
+              aria-hidden="true"
+              className="block shrink-0 rounded border border-slate-200 bg-white"
+              style={{ height: 48, width: (48 * fmt.width) / fmt.height }}
+            />
+            <span className="min-w-0">
+              <span className="block text-sm font-bold text-slate-900">Voir l’aperçu</span>
+              <span className={`block truncate text-xs ${exportError || (!busy && blocking.length > 0) ? 'text-red-700' : busy || exporting ? 'text-slate-600' : 'text-emerald-700'}`}>
+                {exporting ? 'Export en cours…'
+                  : exportError ? 'Export impossible'
+                  : busy ? 'Préparation…'
+                  : blocking.length > 0 ? `${blocking.length} point${blocking.length > 1 ? 's' : ''} à corriger`
+                  : 'Prêt à exporter'}
+              </span>
+            </span>
+          </button>
+          <SmallButton tone="primary" className="min-h-11 shrink-0" disabled={!canExport} onClick={exportPng}>
+            {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Exporter PNG
+          </SmallButton>
         </div>
       </div>
     </div>
