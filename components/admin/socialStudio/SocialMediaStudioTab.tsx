@@ -289,7 +289,7 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
               type="button"
               aria-selected={state.module === key}
               onClick={() => dispatch({ type: 'setModule', module: key })}
-              className={`px-3 py-1.5 rounded-lg text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${state.module === key ? 'bg-orange-600 text-white' : 'text-slate-700 hover:bg-slate-50'}`}
+              className={`px-3 py-1.5 rounded-lg text-left transition duration-100 ease-out active:scale-[0.98] motion-reduce:active:scale-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${state.module === key ? 'bg-orange-600 text-white active:bg-orange-700' : 'text-slate-700 hover:bg-slate-50 active:bg-slate-100'}`}
             >
               <span className="block text-sm font-bold">{label}</span>
               <span className={`block text-[11px] ${state.module === key ? 'text-orange-100' : 'text-slate-500'}`}>{sub}</span>
