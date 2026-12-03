@@ -7,6 +7,7 @@
  * (the backend enforces this via `authenticate` + `requireAdmin`).
  */
 import { apiClient, deleteWithPayload, type ApiError } from './apiClient';
+import type { CatalogPopularity } from '../utils/catalogPopularity';
 
 export interface AdminStats {
   users: { total: number; banned: number };
@@ -355,22 +356,10 @@ export const adminApi = {
   refDelete: (resource: string, id: number | string) =>
     apiClient.delete(`/admin/reference/${resource}/${id}`),
 
-  // ---------- Brand visit trends (admin Reference tab chart) ----------
-  getBrandTrends: (days = 30, signal?: AbortSignal) =>
-    apiClient.get<{
-      days: number;
-      top: { brand: string; visits: number }[];
-      series: Array<Record<string, string | number>>;
-      all: { brand: string; visits: number }[];
-    }>('/admin/brand-trends', { query: { days: String(days) }, signal }),
-
-  /** Per-model breakdown for a single brand — visitor clicks on each fiche. */
-  getBrandModelsBreakdown: (brand: string, signal?: AbortSignal) =>
-    apiClient.get<{
-      brand: string;
-      models: { model: string; visits: number }[];
-      total_visits: number;
-    }>(`/admin/brand-trends/${encodeURIComponent(brand)}/models`, { signal }),
+  // ---------- Most viewed brands & models (Audience tab) ----------
+  /** Fiches techniques consultations over 7 / 30 / 90 / 180 / 365 days. */
+  getCatalogPopularity: (days: number, signal?: AbortSignal) =>
+    apiClient.get<CatalogPopularity>('/admin/catalog-popularity', { query: { days: String(days) }, signal }),
 
   // ---------- Articles (actualités) ----------
   getArticles: (

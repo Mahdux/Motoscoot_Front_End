@@ -166,10 +166,9 @@ router.post  ('/reference/colors',     ref.createColor);
 router.patch ('/reference/colors/:id', ref.updateColor);
 router.delete('/reference/colors/:id', ref.deleteColor);
 
-// Brand visit trends (community-popular brands over time)
+// Most viewed brands & models of the fiches techniques (Audience tab)
 const adminBrands = require('../controllers/adminBrandsController');
-router.get('/brand-trends', adminBrands.getBrandTrends);
-router.get('/brand-trends/:brand/models', adminBrands.getBrandModelsBreakdown);
+router.get('/catalog-popularity', adminBrands.getCatalogPopularity);
 
 // Articles (actualités) — list/add/edit are staff routes at the top of this
 // file; deletion stays admin-only.
