@@ -299,21 +299,27 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] items-start">
-        {/* Preview first on phones, right column on desktop. */}
-        <div className="order-1 lg:order-2 lg:sticky lg:top-4 space-y-3">
+        {/* Preview first on phones, right column on desktop. Capped to the screen height so every button stays reachable while it sticks. */}
+        <div className="order-1 lg:order-2 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto space-y-3">
           <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
                 <h3 className="text-sm font-black text-slate-900">Aperçu en direct</h3>
                 <p className="text-xs text-slate-500 tabular-nums">{fmt.width} × {fmt.height} px · {fmt.ratio}</p>
               </div>
-              <Field label="Format">
-                {(id) => (
-                  <select id={id} className={`${inputCls} w-auto`} value={format} onChange={(e) => dispatch({ type: 'setFormat', format: e.target.value as FormatKey })}>
-                    {FORMAT_ORDER.map((k) => <option key={k} value={k}>{FORMATS[k].label}</option>)}
-                  </select>
-                )}
-              </Field>
+              {/* The main action sits next to the format, visible without scrolling. */}
+              <div className="flex flex-wrap items-end gap-2">
+                <Field label="Format">
+                  {(id) => (
+                    <select id={id} className={`${inputCls} w-auto`} value={format} onChange={(e) => dispatch({ type: 'setFormat', format: e.target.value as FormatKey })}>
+                      {FORMAT_ORDER.map((k) => <option key={k} value={k}>{FORMATS[k].label}</option>)}
+                    </select>
+                  )}
+                </Field>
+                <SmallButton tone="primary" disabled={!canExport} onClick={exportPng}>
+                  {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Exporter PNG
+                </SmallButton>
+              </div>
             </div>
             <div className="rounded-xl bg-slate-100 p-2 flex justify-center">
               <canvas
@@ -339,9 +345,6 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
               {exportError && <p className="text-red-700" role="alert">{exportError}</p>}
             </div>
             <div className="flex flex-wrap gap-2">
-              <SmallButton tone="primary" disabled={!canExport} onClick={exportPng}>
-                {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Exporter PNG
-              </SmallButton>
               <SmallButton onClick={exportJson} disabled={busy}><FileJson size={14} /> Exporter JSON</SmallButton>
               <SmallButton onClick={() => dispatch({ type: 'resetPreset' })} title="Remet les réglages de ce studio et de ce format aux valeurs V3.18"><RotateCcw size={13} /> Réinitialiser ce preset</SmallButton>
               <SmallButton tone="danger" onClick={() => { if (window.confirm('Réinitialiser tous les presets, marges et options des deux studios ? Les filtres et véhicules choisis sont conservés.')) dispatch({ type: 'resetAll' }); }}>Tout réinitialiser</SmallButton>
