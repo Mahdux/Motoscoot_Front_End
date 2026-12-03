@@ -28,8 +28,14 @@ Spec normative : `spec/moto-scoot-social-media-studio-v3.18.spec.json` (copie id
 
 ## Règles métier
 
-- **Consultation** = une paire distincte (visiteur, jour Tunis, fiche) dans `page_views` (`view_name = 'tech-specs-details'`). Seuls les visiteurs ayant accepté la mesure d'audience sont enregistrés. Les robots sont filtrés à l'entrée.
+- **Consultation** : mêmes règles que l'onglet Audience (`services/catalogPopularity.js`, réutilisé).
+  - Une consultation = un visiteur sur un modèle, toutes années confondues, un jour (heure de Tunis).
+  - Les orthographes sont fusionnées (« CF Moto » = « CFMOTO »), et le nom affiché vient de la table `brands`.
+  - Une marque = la somme des consultations de ses modèles éligibles, comme le demande la spec. Marques et modèles partagent donc le même total.
+  - Seuls les visiteurs ayant accepté la mesure d'audience sont enregistrés. Les robots sont filtrés à l'entrée.
+  - Les adresses de pages sont résolues une fois côté Node, puis comptées avec une jointure d'égalité : une année entière reste une seule passe indexée sur `page_views`.
 - **Intervalles** : chaque période est un intervalle `[début, fin)` en Africa/Tunis. « N derniers jours » couvre N jours, aujourd'hui compris. Les semaines commencent le lundi. Une période en cours est marquée partielle, avec son vrai intervalle.
+- **Poids et prix du catalogue** : le poids et sa base (« ordre de marche » ou « à sec ») viennent du même chiffre. Quand le texte donne deux poids, le studio garde celui en ordre de marche. « 12.500 DT » se lit 12 500 DT, comme sur le site.
 - **Pourcentages** : chaque pourcentage est calculé sur le total de tout le périmètre éligible, pris avant la coupe Top 10. Ils ne sont jamais ramenés à 100 %. Le front rejette une réponse incohérente (`validateRanking`).
 - **Versus** : chaque côté a sa source (catalogue ou saisie manuelle). On peut permuter et restaurer les côtés. Le même id ne peut pas être choisi des deux côtés. Les unités sont normalisées. Une valeur n'est mise en avant que si la comparaison est valide : même unité, même base de poids et même protocole de consommation.
 - **Aucune donnée de démonstration.** Une erreur reste affichée avec un bouton Réessayer. L'export est bloqué tant que l'aperçu contient une erreur.

@@ -233,6 +233,8 @@ function shapeResult({ rows, catalog, days, window, dataSince, now = new Date() 
 
 const CATALOG_FILTER = `pv.path LIKE '/fiche%'`;
 const PATH_SQL = `lower(rtrim(split_part(pv.path, '?', 1), '/'))`;
+/** One visitor: tracker fingerprint, else session, else the row itself. */
+const VISITOR_SQL = `COALESCE(pv.fingerprint, pv.session_id::text, 'r' || pv.id::text)`;
 
 /** Runs the queries for one period. days must be one of PERIODS. */
 async function getCatalogPopularity(days, now = new Date()) {
@@ -264,7 +266,7 @@ async function getCatalogPopularity(days, now = new Date()) {
 
   let rows = [];
   if (paths.length) {
-    const who = `COALESCE(pv.fingerprint, pv.session_id::text, 'r' || pv.id::text)`;
+    const who = VISITOR_SQL;
     const res = await query(
       `WITH m AS (
          SELECT * FROM unnest($3::text[], $4::text[], $5::text[]) AS t(p, b, mo)
@@ -302,4 +304,8 @@ module.exports = {
   periodWindow,
   shapeResult,
   getCatalogPopularity,
+  // Shared with the Social Media Studio rankings (same counting rules).
+  CATALOG_FILTER,
+  PATH_SQL,
+  VISITOR_SQL,
 };

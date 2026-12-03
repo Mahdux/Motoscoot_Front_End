@@ -10,17 +10,24 @@
  *   picker never works on a first page only.
  *
  * GET /api/admin/social-studio/rankings?kind&period&month&from&to&category&limit
- *   Top 10 of the most consulted brands or models over a period.
- *   Metric — a "consultation" is one visitor (tracker fingerprint, else
- *   session, else IP) opening a fiche technique page on a given Tunis day:
- *   rows of page_views with view_name = 'tech-specs-details' (the opening
- *   row; the closing duration row carries no view_name, same rule as the
- *   Audience tab). page_views only holds visitors who accepted analytics and
- *   bots are refused at ingestion (utils/botDetection). The cumulative
- *   counter model_visits has no date and cannot answer a period.
+ *   Top 10 of the most consulted brands or models over a period, with the
+ *   counting rules of the Audience tab (services/catalogPopularity.js):
+ *   - a fiche page (/fiche-technique/<slug> or the old …-<uuid> link) is
+ *     resolved to its model by buildCatalog; brand and model spellings are
+ *     merged the same way (« CF Moto » = « CFMOTO »), the brands table gives
+ *     the displayed brand name;
+ *   - one consultation of a model = one visitor (VISITOR_SQL) on that model
+ *     (all its years) on one Tunis calendar day;
+ *   - a brand = the sum of its eligible models' consultations (spec V3.18),
+ *     so brand and model rankings share the same total.
+ *   page_views only holds visitors who accepted analytics and bots are
+ *   refused at ingestion. The cumulative counter model_visits has no date
+ *   and cannot answer a period.
  *   Scope — fiches visible on the site today (available in Tunisia and
  *   published) of the chosen category; a fiche withdrawn or deleted since is
  *   left out of past periods too, because no status history exists.
+ *   The page paths are resolved once in Node, then counted with an equality
+ *   join, so a long period stays one indexed pass over page_views.
  *   Only aggregates leave the server: no individual event, IP or fingerprint.
  */
 const { query } = require('../config/database');
@@ -28,6 +35,7 @@ const { publishedSql } = require('../utils/techSpecDrafts');
 const { resolvePeriod } = require('../utils/studioPeriods');
 const { buildRanking } = require('../utils/studioRankings');
 const { mapCatalogRow } = require('../utils/studioCatalog');
+const { buildCatalog, CATALOG_FILTER, PATH_SQL, VISITOR_SQL } = require('../services/catalogPopularity');
 
 const ELIGIBLE = `t.available_in_tunisia = TRUE AND ${publishedSql('t')}`;
 // Fixed SQL fragments only — the user's value picks one, never enters the SQL.
@@ -37,7 +45,6 @@ const CATEGORY_SQL = {
   moto: `t.category NOT ILIKE '%scooter%'`,
 };
 const CATALOG_CATEGORY = { SCOOTER: 'scooter', MOTO: 'moto' };
-const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
 function noStore(res) {
   res.set('Cache-Control', 'no-store');
@@ -76,34 +83,62 @@ async function getRankings(req, res, next) {
       return res.status(err.status || 400).json({ error: err.message });
     }
 
-    let rows;
+    const [specsRes, brandsRes] = await Promise.all([
+      query(
+        `SELECT t.id::text AS id, t.slug, t.brand, t.model
+           FROM tech_specs t
+          WHERE ${ELIGIBLE} AND ${CATEGORY_SQL[category]}`
+      ),
+      query('SELECT name FROM brands').catch(() => ({ rows: [] })),
+    ]);
+    const catalog = buildCatalog(specsRes.rows, brandsRes.rows.map((r) => r.name));
+    const bounds = [p.start.toISOString(), p.endExclusive.toISOString()];
+
+    let counted = [];
     try {
-      ({ rows } = await query(
-        `WITH v AS (
-           SELECT COALESCE(NULLIF(pv.fingerprint, ''), pv.session_id::text, host(pv.ip_address), 'row:' || pv.id::text) AS who,
-                  to_char(pv.created_at AT TIME ZONE 'Africa/Tunis', 'YYYY-MM-DD') AS day,
-                  LOWER(substring(pv.path from '^/fiche-technique/([^/?#]+)')) AS ref
+      const { rows: pathRows } = await query(
+        `SELECT DISTINCT ${PATH_SQL} AS p
+           FROM page_views pv
+          WHERE pv.created_at >= $1 AND pv.created_at < $2 AND ${CATALOG_FILTER}`,
+        bounds
+      );
+      const paths = [];
+      const modelKeys = [];
+      for (const { p: path } of pathRows) {
+        const hit = catalog.resolve(path);
+        if (!hit || !hit.modelKey) continue; // brand pages and unknown fiches are not models
+        paths.push(path);
+        modelKeys.push(hit.modelKey);
+      }
+      if (paths.length) {
+        ({ rows: counted } = await query(
+          `WITH m AS (SELECT * FROM unnest($3::text[], $4::text[]) AS t(p, mo))
+           SELECT m.mo AS model_key,
+                  COUNT(DISTINCT ${VISITOR_SQL} || '|' || ((pv.created_at AT TIME ZONE 'Africa/Tunis')::date)::text)::int AS count
              FROM page_views pv
-            WHERE pv.view_name = 'tech-specs-details'
-              AND pv.created_at >= $1 AND pv.created_at < $2
-              AND pv.path LIKE '/fiche-technique/%'
-         )
-         SELECT t.id::text AS id, t.brand, t.model, t.year,
-                COUNT(DISTINCT v.who || '|' || v.day)::int AS count
-           FROM v
-           JOIN tech_specs t
-             ON LOWER(t.slug) = v.ref
-             OR (v.ref ~ '${UUID}$' AND t.id::text = substring(v.ref from '(${UUID})$'))
-          WHERE ${ELIGIBLE} AND ${CATEGORY_SQL[category]}
-          GROUP BY t.id, t.brand, t.model, t.year`,
-        [p.start.toISOString(), p.endExclusive.toISOString()]
-      ));
+             JOIN m ON m.p = ${PATH_SQL}
+            WHERE pv.created_at >= $1 AND pv.created_at < $2 AND ${CATALOG_FILTER}
+            GROUP BY m.mo`,
+          [...bounds, paths, modelKeys]
+        ));
+      }
     } catch (err) {
       if (err && err.code === '42P01') {
         return res.status(503).json({ error: 'Les statistiques de consultation ne sont pas disponibles sur ce serveur (table page_views absente).' });
       }
       throw err;
     }
+
+    const rows = counted.map((r) => {
+      const brandKey = catalog.modelBrand.get(r.model_key);
+      return {
+        modelKey: r.model_key,
+        modelLabel: catalog.modelName(r.model_key),
+        brandKey,
+        brandLabel: catalog.brandName(brandKey),
+        count: r.count,
+      };
+    });
 
     const ranking = buildRanking(rows, { kind, limit });
     noStore(res);

@@ -8,12 +8,16 @@
  *      run until now and their label names the real interval.
  *   2. Invalid queries (unknown period, bad month, from > to, future start,
  *      more than three years) answer 400 with a French message.
- *   3. Top 10: grouped by stable id (fiche id / normalised brand), sorted by
- *      consultations then id, percentage = group / total of the WHOLE
+ *   3. Top 10: the Audience tab's counting rules (services/catalogPopularity):
+ *      a model groups its fiches of every year, spellings are merged
+ *      (« CF Moto » = « CFMOTO »), a brand is the sum of its models; sorted
+ *      by consultations then key, percentage = group / total of the WHOLE
  *      eligible scope (never renormalised), < 10 groups stay < 10, a zero
- *      total gives no row.
+ *      total gives no row. Page paths are resolved in Node and counted with
+ *      an equality join (no regex join over page_views × tech_specs).
  *   4. Catalogue: figures parsed in the displayed unit only, null when the
- *      unit is missing (no kW → ch conversion), measurement bases kept,
+ *      unit is missing (no kW → ch conversion), measurement bases kept and
+ *      taken from the same figure as the value, "12.500 DT" = 12 500 DT,
  *      "Prochainement" gives no price.
  *   5. Every user value travels as a SQL parameter or picks a fixed SQL
  *      fragment; only aggregates are returned; responses are no-store.
@@ -42,7 +46,7 @@ require.cache[dbModulePath] = {
 
 const { resolvePeriod } = require('../src/utils/studioPeriods');
 const { buildRanking } = require('../src/utils/studioRankings');
-const { mapCatalogRow, numberWithUnit } = require('../src/utils/studioCatalog');
+const { mapCatalogRow, numberWithUnit, weightWithBasis, priceTnd } = require('../src/utils/studioCatalog');
 const ctrl = require('../src/controllers/socialStudioController');
 
 // Wednesday 3 December 2026, 10:00 in Tunis (UTC+1).
@@ -114,12 +118,13 @@ test('periods: invalid queries are refused', () => {
   bad({ period: 'custom', from: '2020-01-01', to: '2026-01-01' });
 });
 
+const row = (brandKey, brandLabel, modelKey, modelLabel, count) => ({ brandKey, brandLabel, modelKey: `${brandKey}|${modelKey}`, modelLabel, count });
 const fixture = [ // FICTIONAL test data
-  { id: 'a1', brand: 'SYM', model: 'Symphony ST 125', year: 2026, count: 30 },
-  { id: 'a2', brand: 'sym ', model: 'Jet 14', year: 2026, count: 10 },
-  { id: 'b1', brand: 'Peugeot', model: 'Django 125', year: 2026, count: 25 },
-  { id: 'c1', brand: 'Zontes', model: '368G', year: 2026, count: 25 },
-  ...Array.from({ length: 10 }, (_, i) => ({ id: `z${i}`, brand: `Brand${i}`, model: `M${i}`, year: 2026, count: 1 })),
+  row('sym', 'SYM', 'symphonyst125', 'Symphony ST 125', 30),
+  row('sym', 'SYM', 'jet14', 'Jet 14', 10),
+  row('peugeot', 'Peugeot', 'django125', 'Django 125', 25),
+  row('zontes', 'Zontes', '368g', '368G', 25),
+  ...Array.from({ length: 10 }, (_, i) => row(`brand${i}`, `Brand${i}`, `m${i}`, `M${i}`, 1)),
 ];
 
 test('ranking: brands aggregate their models, total before the Top 10', () => {
@@ -127,28 +132,24 @@ test('ranking: brands aggregate their models, total before the Top 10', () => {
   assert.equal(r.totalConsultations, 100);
   assert.equal(r.groupsCount, 13);
   assert.equal(r.items.length, 10);
-  assert.deepEqual(r.items.slice(0, 3).map((i) => [i.id, i.count]), [['SYM', 40], ['PEUGEOT', 25], ['ZONTES', 25]]);
+  assert.deepEqual(r.items.slice(0, 3).map((i) => [i.id, i.label, i.count]), [['sym', 'SYM', 40], ['peugeot', 'Peugeot', 25], ['zontes', 'Zontes', 25]]);
   assert.equal(r.items[0].percentage, 40);
   const sum = r.items.reduce((a, i) => a + i.percentage, 0);
   assert.ok(sum < 100, 'Top 10 is not renormalised');
   assert.equal(sum, 97);
-  // Tie Peugeot / Zontes broken by id; Brand0..Brand6 then by id.
-  assert.deepEqual(r.items.slice(3).map((i) => i.id), ['BRAND0', 'BRAND1', 'BRAND2', 'BRAND3', 'BRAND4', 'BRAND5', 'BRAND6']);
+  // Tie Peugeot / Zontes broken by key; brand0..brand6 then by key.
+  assert.deepEqual(r.items.slice(3).map((i) => i.id), ['brand0', 'brand1', 'brand2', 'brand3', 'brand4', 'brand5', 'brand6']);
 });
 
-test('ranking: models by fiche id, fewer than 10 groups, zero total', () => {
+test('ranking: models, fewer than 10 groups, zero total, invalid count', () => {
   const r = buildRanking(fixture.slice(0, 3), { kind: 'models' });
   assert.equal(r.items.length, 3);
+  assert.equal(r.items[0].id, 'sym|symphonyst125');
   assert.equal(r.items[0].label, 'SYM Symphony ST 125');
   assert.equal(r.totalConsultations, 65);
   assert.ok(Math.abs(r.items[0].percentage - 46.1538) < 0.001);
-  assert.deepEqual(buildRanking([{ id: 'x', brand: 'A', model: 'B', count: 0 }], { kind: 'models' }).items, []);
-  assert.throws(() => buildRanking([{ id: 'x', brand: 'A', count: -1 }], { kind: 'models' }));
-  const dup = buildRanking([
-    { id: '1', brand: 'SYM', model: 'Jet 14', year: 2025, count: 3 },
-    { id: '2', brand: 'SYM', model: 'Jet 14', year: 2026, count: 2 },
-  ], { kind: 'models' });
-  assert.deepEqual(dup.items.map((i) => i.label), ['SYM Jet 14 2025', 'SYM Jet 14 2026']);
+  assert.deepEqual(buildRanking([row('a', 'A', 'b', 'B', 0)], { kind: 'models' }).items, []);
+  assert.throws(() => buildRanking([row('a', 'A', 'b', 'B', -1)], { kind: 'models' }));
 });
 
 test('catalogue: units, bases and unknown values', () => {
@@ -180,6 +181,27 @@ test('catalogue: units, bases and unknown values', () => {
   assert.equal(mapCatalogRow({ id: 'p', price_new: '10 500 DT' }).specs.price_tnd, 10500);
 });
 
+test('catalogue: weight value and basis come from the same figure', () => {
+  assert.deepEqual(weightWithBasis('120 kg à sec / 135 kg en ordre de marche'), { value: 135, basis: 'ordre de marche' });
+  assert.deepEqual(weightWithBasis('Poids à sec : 120 kg (135 kg tous pleins faits)'), { value: 135, basis: 'ordre de marche' });
+  assert.deepEqual(weightWithBasis('Poids à sec 98 kg'), { value: 98, basis: 'à sec' });
+  assert.deepEqual(weightWithBasis('128 kg (ordre de marche, 120 à sec)'), { value: 128, basis: null });
+  assert.deepEqual(weightWithBasis('120 kg / 135 kg'), { value: null, basis: null });
+  const m = mapCatalogRow({ id: 'w', dimensions: { weight: '120 kg à sec / 135 kg en ordre de marche' } });
+  assert.equal(m.specs.weight_kg, 135);
+  assert.equal(m.weight_basis, 'ordre de marche');
+  assert.equal(mapCatalogRow({ id: 'w', dimensions: { weight: '120 kg / 135 kg' } }).weight_basis, null);
+});
+
+test('catalogue: a dot between groups of three digits is a thousands separator', () => {
+  assert.equal(priceTnd('12.500 DT'), 12500);
+  assert.equal(priceTnd('7.999'), 7999);
+  assert.equal(priceTnd('1.250.000'), 1250000);
+  assert.equal(priceTnd('7999'), 7999);
+  assert.equal(priceTnd('7.999,000'), null);
+  assert.equal(mapCatalogRow({ id: 'p', price_new: '12.500 DT' }).specs.price_tnd, 12500);
+});
+
 function fakeRes() {
   return {
     statusCode: 200, body: undefined, headers: {},
@@ -196,24 +218,53 @@ async function call(handler, q) {
   return res;
 }
 
-test('rankings endpoint: parameters only, aggregates only, no-store', async () => {
+const UUID_ID = '0a1b2c3d-1111-4222-8333-444455556666';
+const SPECS = [ // FICTIONAL test data
+  { id: 'f1', slug: 'cfmoto-450sr-2026', brand: 'CF Moto', model: '450SR' },
+  { id: 'f2', slug: 'cfmoto-450sr-2025', brand: 'CFMOTO', model: '450SR' },
+  { id: 'f3', slug: 'sym-jet-14', brand: 'SYM', model: 'Jet 14' },
+  { id: UUID_ID, slug: null, brand: 'Zontes', model: '368G' },
+];
+const PATHS = [
+  '/fiche-technique/cfmoto-450sr-2026',
+  '/fiche-technique/cfmoto-450sr-2025',
+  '/fiche-technique/sym-jet-14',
+  `/fiche-technique/zontes-368g-${UUID_ID}`,
+  '/fiches-techniques/sym', // brand page: not a model consultation
+  '/fiche-technique/fiche-retiree', // not eligible: left out
+].map((p) => ({ p }));
+
+test('rankings endpoint: catalogPopularity rules, equality join, aggregates only, no-store', async () => {
   queries = [];
-  nextResults = [{ rows: fixture }];
+  nextResults = [
+    { rows: SPECS },
+    { rows: [{ name: 'CFMoto' }] },
+    { rows: PATHS },
+    { rows: [{ model_key: 'cfmoto|450sr', count: 6 }, { model_key: 'sym|jet14', count: 3 }, { model_key: 'zontes|368g', count: 1 }] },
+  ];
   const res = await call(ctrl.getRankings, { kind: 'brands', period: 'specific', month: '2026-10', category: 'scooter' });
   assert.equal(res.statusCode, 200);
   assert.equal(res.headers['Cache-Control'], 'no-store');
-  assert.equal(queries.length, 1);
-  const { sql, params } = queries[0];
-  assert.deepEqual(params, ['2026-09-30T23:00:00.000Z', '2026-10-31T23:00:00.000Z']);
-  assert.match(sql, /view_name = 'tech-specs-details'/);
-  assert.match(sql, /available_in_tunisia = TRUE/);
-  assert.match(sql, /ILIKE '%scooter%'/);
-  assert.ok(!/INSERT|UPDATE|DELETE/i.test(sql));
+  assert.equal(queries.length, 4);
+  const [specsQ, , pathsQ, countQ] = queries;
+  assert.match(specsQ.sql, /available_in_tunisia = TRUE/);
+  assert.match(specsQ.sql, /ILIKE '%scooter%'/);
+  const bounds = ['2026-09-30T23:00:00.000Z', '2026-10-31T23:00:00.000Z'];
+  assert.deepEqual(pathsQ.params, bounds);
+  assert.match(pathsQ.sql, /pv\.path LIKE '\/fiche%'/); // same predicate as the partial index
+  assert.deepEqual(countQ.params.slice(0, 2), bounds);
+  assert.deepEqual(countQ.params[2], PATHS.slice(0, 4).map((r) => r.p));
+  assert.deepEqual(countQ.params[3], ['cfmoto|450sr', 'cfmoto|450sr', 'sym|jet14', 'zontes|368g']);
+  assert.match(countQ.sql, /JOIN m ON m\.p = /);
+  assert.ok(!/~|\bOR\b/.test(countQ.sql), 'no regex or OR join');
+  for (const q of queries) assert.ok(!/INSERT|UPDATE|DELETE/i.test(q.sql));
   assert.equal(res.body.periodLabel, 'OCTOBRE 2026');
-  assert.equal(res.body.totalConsultations, 100);
-  assert.equal(res.body.items.length, 10);
-  const keys = Object.keys(res.body.items[0]).sort();
-  assert.deepEqual(keys, ['count', 'id', 'label', 'percentage']);
+  assert.equal(res.body.totalConsultations, 10);
+  // « CF Moto » and « CFMOTO » are one brand, named as in the brands table.
+  assert.deepEqual(res.body.items.map((i) => [i.id, i.label, i.count, i.percentage]), [
+    ['cfmoto', 'CFMoto', 6, 60], ['sym', 'SYM', 3, 30], ['zontes', 'Zontes', 1, 10],
+  ]);
+  assert.deepEqual(Object.keys(res.body.items[0]).sort(), ['count', 'id', 'label', 'percentage']);
   assert.ok(!JSON.stringify(res.body).includes('fingerprint'));
 });
 
@@ -232,9 +283,9 @@ test('rankings endpoint: bad input → 400 without touching the database', async
 });
 
 test('rankings endpoint: missing analytics table → 503, empty period → no rows', async () => {
-  nextResults = [Object.assign(new Error('relation "page_views" does not exist'), { code: '42P01' })];
+  nextResults = [{ rows: SPECS }, { rows: [] }, Object.assign(new Error('relation "page_views" does not exist'), { code: '42P01' })];
   assert.equal((await call(ctrl.getRankings, { kind: 'models', period: 'today' })).statusCode, 503);
-  nextResults = [{ rows: [] }];
+  nextResults = [{ rows: SPECS }, { rows: [] }, { rows: [] }];
   const res = await call(ctrl.getRankings, { kind: 'models', period: 'today' });
   assert.deepEqual(res.body.items, []);
   assert.equal(res.body.totalConsultations, 0);
