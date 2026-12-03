@@ -1,0 +1,380 @@
+/**
+ * Admin › Pilotage › Social Media Studio (V3.18).
+ *
+ * Two studios that produce ready-to-post visuals from the site's real data:
+ *   - Statistics: Top 10 of the most consulted brands / models;
+ *   - Versus: two vehicles compared spec by spec.
+ * Settings on the left, live Canvas preview on the right (above on phones),
+ * PNG / JSON export. Nothing is published to social networks and nothing is
+ * written to the site: catalogue and analytics are read-only.
+ */
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Download, FileJson, Loader2, RotateCcw } from 'lucide-react';
+import {
+  BANNER_CONTROLS, FORMAT_ORDER, FORMATS, MARGIN_CONTROLS, NON_VALIDATED_STATS_FORMATS, SPEC_KEYS,
+  type Banner, type FormatKey, type SpecKey,
+} from './studioConfig';
+import { createInitialState, studioReducer, type StudioState, type VehicleSide } from './studioState';
+import { drawStats, drawVersus, type Ctx, type Img, type RenderReport, type VersusSideInput } from './canvasEngine';
+import { winner, type CatalogModel } from './specValues';
+import { motoScootStudioData, type StudioDataAdapter } from './studioData';
+import { buildExportJson, canvasToPng, downloadBlob, exportBaseName } from './studioExport';
+import { StatsPanel, type RankingStatus } from './StatsPanel';
+import { VersusPanel, type CatalogStatus } from './VersusPanel';
+import { Field, Section, Slider, SmallButton, Toggle, inputCls } from './StudioControls';
+
+const LOGO_SRC = '/social-studio/logo-m.png';
+
+/* ---------------- images: load + decode once, keyed by src ---------------- */
+
+type ImgEntry = { status: 'loading' | 'ok' | 'error'; img: HTMLImageElement | null };
+
+function useImageCache() {
+  const cache = useRef(new Map<string, ImgEntry>());
+  const [version, bump] = useState(0);
+  const get = useCallback((src: string | null | undefined): ImgEntry | null => {
+    if (!src) return null;
+    const hit = cache.current.get(src);
+    if (hit) return hit;
+    const entry: ImgEntry = { status: 'loading', img: null };
+    cache.current.set(src, entry);
+    const im = new Image();
+    // Same-origin uploads or servers that allow CORS: the canvas stays
+    // exportable. Anything else fails here, visibly, instead of tainting it.
+    if (/^https?:/i.test(src)) im.crossOrigin = 'anonymous';
+    im.decoding = 'async';
+    im.onload = () => {
+      (im.decode ? im.decode() : Promise.resolve()).catch(() => undefined).then(() => {
+        cache.current.set(src, { status: 'ok', img: im });
+        bump((n) => n + 1);
+      });
+    };
+    im.onerror = () => { cache.current.set(src, { status: 'error', img: null }); bump((n) => n + 1); };
+    im.src = src;
+    return entry;
+  }, []);
+  return { get, version };
+}
+
+/* ---------------- fonts used by the reference (Inter is the site font) ---------------- */
+
+function useFontsReady() {
+  const [ready, setReady] = useState(typeof document === 'undefined' || !('fonts' in document));
+  useEffect(() => {
+    if (!('fonts' in document)) return;
+    let alive = true;
+    Promise.all(['400', '700', '800', '900'].map((w) => document.fonts.load(`${w} 40px Inter`)))
+      .catch(() => undefined)
+      .then(() => document.fonts.ready)
+      .then(() => { if (alive) setReady(true); });
+    return () => { alive = false; };
+  }, []);
+  return ready;
+}
+
+/* ---------------- banner + safe zones (common to both studios) ---------------- */
+
+const CommonSections: React.FC<{
+  state: StudioState;
+  dispatch: React.Dispatch<Parameters<typeof studioReducer>[1]>;
+}> = ({ state, dispatch }) => {
+  const draft = state.drafts[state.module][state.format];
+  const b = draft.banner;
+  const m = state.margins[state.format];
+  const fmt = FORMATS[state.format];
+  const setBanner = (patch: Partial<Banner>) => dispatch({ type: 'setBanner', patch });
+  const inline = b.footerLayout === 'inline';
+  return (
+    <>
+      <Section title="Bandeau publicitaire commun">
+        <Toggle label="Afficher le bandeau" checked={b.footer} onChange={(v) => setBanner({ footer: v })} />
+        <Field label="Disposition">
+          {(id) => (
+            <select id={id} className={inputCls} value={b.footerLayout} onChange={(e) => setBanner({ footerLayout: e.target.value as Banner['footerLayout'] })}>
+              <option value="inline">Une ligne · Regular + Bold</option>
+              <option value="stacked">Deux lignes</option>
+            </select>
+          )}
+        </Field>
+        <Field label={inline ? 'Texte Regular (400)' : 'Première ligne'}>{(id) => <input id={id} className={inputCls} value={b.line1} onChange={(e) => setBanner({ line1: e.target.value })} />}</Field>
+        <Field label={inline ? 'Texte Bold (700)' : 'Deuxième ligne'}>{(id) => <input id={id} className={inputCls} value={b.line2} onChange={(e) => setBanner({ line2: e.target.value })} />}</Field>
+        {BANNER_CONTROLS.map((d) => (
+          <Slider key={d.key} def={d} value={b[d.key]} disabled={d.key === 'inter' && inline} hint={d.key === 'inter' && inline ? 'Disponible en disposition deux lignes' : undefined} onChange={(v) => setBanner({ [d.key]: v } as Partial<Banner>)} />
+        ))}
+        <p className="text-[11px] text-slate-500">Réglages propres à ce studio et à ce format.</p>
+      </Section>
+
+      <Section title="05 · Zones de sécurité">
+        <Toggle label="Respecter les marges de sécurité (Safe Zones)" checked={draft.safe} onChange={(v) => dispatch({ type: 'setSafe', safe: v })} />
+        <p className="text-[11px] text-slate-500">
+          Safe Zones {fmt.label} : haut {fmt.safe.top} · bas {fmt.safe.bottom} · gauche {fmt.safe.left} · droite {fmt.safe.right} px + 12 px. Presets prudents, pas une garantie officielle des plateformes.
+        </p>
+        {!draft.safe && (
+          <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+            <h4 className="text-xs font-black text-slate-900">Marges manuelles · communes aux deux studios pour ce format</h4>
+            {MARGIN_CONTROLS.map((d) => (
+              <Slider key={d.key} def={d} value={m[d.margin]} onChange={(v) => dispatch({ type: 'setMargin', key: d.margin, value: v })} />
+            ))}
+            <p className="text-[11px] text-slate-500" aria-live="polite">Zone de contenu : {1080 - m.left - m.right} × {fmt.height - m.top - m.bottom} px</p>
+            <SmallButton onClick={() => dispatch({ type: 'resetMargins' })}><RotateCcw size={13} /> Réinitialiser les marges du format</SmallButton>
+          </div>
+        )}
+        {state.format.startsWith('t') && <Toggle label="Simuler TikTok RTL (inverse les marges latérales)" checked={state.rtl} onChange={(v) => dispatch({ type: 'setRtl', rtl: v })} />}
+        <Toggle label="Afficher les zones à risque (jamais exportées)" checked={state.guides} onChange={(v) => dispatch({ type: 'setGuides', guides: v })} />
+      </Section>
+    </>
+  );
+};
+
+/* ---------------- main ---------------- */
+
+const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = motoScootStudioData }) => {
+  const [state, dispatch] = useReducer(studioReducer, undefined, () => createInitialState());
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const { get: getImage, version: imagesVersion } = useImageCache();
+  const fontsReady = useFontsReady();
+  const [report, setReport] = useState<RenderReport | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  /* Rankings — the latest filter wins; older answers are aborted/ignored. */
+  const [ranking, setRanking] = useState<RankingStatus>({ status: 'loading' });
+  const [rankingTick, setRankingTick] = useState(0);
+  const f = state.statsFilter;
+  useEffect(() => {
+    if (f.period === 'custom' && (!f.from || !f.to || f.from > f.to)) { setRanking({ status: 'invalid', message: 'Dates invalides : la date de début doit précéder la date de fin.' }); return; }
+    if (f.period === 'specific' && !/^\d{4}-\d{2}$/.test(f.month)) { setRanking({ status: 'invalid', message: 'Choisissez un mois.' }); return; }
+    const ctl = new AbortController();
+    setRanking({ status: 'loading' });
+    data.rankings({ ...f, timezone: 'Africa/Tunis', limit: 10 }, ctl.signal)
+      .then((res) => { if (!ctl.signal.aborted) setRanking({ status: 'ok', data: res }); })
+      .catch((e) => { if (!ctl.signal.aborted) setRanking({ status: 'error', message: e?.message || 'requête impossible' }); });
+    return () => ctl.abort();
+  }, [data, f.kind, f.period, f.month, f.from, f.to, f.category, rankingTick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* Catalogue — loaded when Versus is opened, per category, latest wins. */
+  const [catalog, setCatalog] = useState<CatalogStatus>({ status: 'loading' });
+  const [catalogTick, setCatalogTick] = useState(0);
+  const category = state.versus.category;
+  const versusOpened = useRef(false);
+  if (state.module === 'versus') versusOpened.current = true;
+  useEffect(() => {
+    if (!versusOpened.current) return;
+    const ctl = new AbortController();
+    setCatalog({ status: 'loading' });
+    data.catalog({ category }, ctl.signal)
+      .then((models: CatalogModel[]) => {
+        if (ctl.signal.aborted) return;
+        setCatalog({ status: 'ok', models });
+        dispatch({ type: 'catalogLoaded', category, models });
+      })
+      .catch((e) => { if (!ctl.signal.aborted) setCatalog({ status: 'error', message: e?.message || 'requête impossible' }); });
+    return () => ctl.abort();
+  }, [data, category, catalogTick, state.module === 'versus']); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const logo = getImage(LOGO_SRC);
+  const format: FormatKey = state.format;
+  const fmt = FORMATS[format];
+
+  /* Everything the engine needs, derived from the state. */
+  const versusSides = useMemo(() => state.versus.sides.map((side: VehicleSide, i): VersusSideInput & { state: string } => {
+    const tag = i ? 'B' : 'A';
+    const entry = getImage(side.fields.photo?.src);
+    let imageError: string | null = null;
+    let label = '';
+    if (side.mode === 'catalog' && !side.catalogId) imageError = `Choisir un modèle ${tag} du catalogue`;
+    else if (!side.fields.photo) imageError = side.mode === 'catalog' ? `Photo manquante pour la fiche ${tag} : ajoutez-la dans Fiches techniques ou passez en fiche manuelle.` : `Ajouter une photo du véhicule ${tag}`;
+    else if (entry?.status === 'loading') { imageError = `Photo du véhicule ${tag} en cours de chargement`; label = 'Chargement de la photo…'; }
+    else if (entry?.status === 'error') { imageError = `Photo du véhicule ${tag} indisponible (refusée par son serveur ou sans autorisation CORS) : importez-la en fiche manuelle.`; label = 'Photo indisponible.'; }
+    else if (entry?.img) label = `Photo ${side.fields.photo.origin === 'upload' ? 'importée' : 'du catalogue'} · ${entry.img.naturalWidth} × ${entry.img.naturalHeight} px (proportions conservées)`;
+    return { name: side.fields.name, year: side.fields.year, image: entry?.status === 'ok' ? entry.img : null, imageError, specs: side.fields.specs, state: label };
+  }), [state.versus.sides, getImage, imagesVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const winners = useMemo(() => {
+    const [a, b] = state.versus.sides;
+    return Object.fromEntries(SPEC_KEYS.map((k) => [k, winner(k, a.fields.specs[k], b.fields.specs[k], a, b)])) as Record<SpecKey, number>;
+  }, [state.versus.sides]);
+
+  const render = useCallback((ctx: Ctx, guides: boolean): RenderReport => {
+    const draft = state.drafts[state.module][format];
+    const base = { format, safe: draft.safe, margins: state.margins[format], rtl: state.rtl, guides, banner: draft.banner };
+    if (state.module === 'stats') {
+      const ok = ranking.status === 'ok';
+      return drawStats(ctx, {
+        ...base,
+        comp: state.drafts.stats[format].composition,
+        kind: state.statsFilter.kind,
+        rows: ok ? ranking.data.items.map((r) => ({ label: r.label, percentage: r.percentage })) : [],
+        periodLabel: ok ? ranking.data.periodLabel : '',
+        available: ok && ranking.data.items.length > 0,
+        logo: logo?.status === 'ok' ? (logo.img as Img) : null,
+      });
+    }
+    const [a, b] = state.versus.sides;
+    const dataErrors: string[] = [];
+    if (a.mode === 'catalog' && b.mode === 'catalog' && a.catalogId && a.catalogId === b.catalogId) dataErrors.push('Choisir deux modèles différents');
+    return drawVersus(ctx, {
+      ...base,
+      comp: state.drafts.versus[format].composition,
+      category: state.versus.category,
+      sides: [versusSides[0], versusSides[1]],
+      winners,
+      dataErrors,
+    });
+  }, [state, format, ranking, logo, versusSides, winners, imagesVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* One draw per state change (after fonts/images are decoded). */
+  useEffect(() => {
+    const cv = canvasRef.current;
+    if (!cv) return;
+    cv.width = fmt.width;
+    cv.height = fmt.height;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    const r = render(ctx, state.guides);
+    setReport((prev) => (prev && JSON.stringify(prev) === JSON.stringify(r) ? prev : r));
+  }, [render, fmt.width, fmt.height, state.guides, fontsReady]);
+
+  const busy = !fontsReady || (state.module === 'stats' && ranking.status === 'loading');
+  const blocking = [
+    ...(report?.errors || []),
+    ...(!fontsReady ? ['Polices en cours de chargement'] : []),
+    ...(state.module === 'stats' && ranking.status === 'error' ? ['Classement indisponible (erreur analytics)'] : []),
+    ...(state.module === 'stats' && ranking.status === 'invalid' ? [ranking.message] : []),
+  ];
+  const canExport = !busy && !exporting && blocking.length === 0;
+  const rankingData = ranking.status === 'ok' ? ranking.data : null;
+
+  const exportPng = async () => {
+    setExportError(null);
+    setExporting(true);
+    try {
+      const cv = document.createElement('canvas');
+      cv.width = fmt.width;
+      cv.height = fmt.height;
+      const ctx = cv.getContext('2d');
+      if (!ctx) throw new Error('Canvas indisponible.');
+      const r = render(ctx, false); // never the guides
+      if (r.errors.length) throw new Error(`À corriger : ${r.errors.join(' · ')}`);
+      if (cv.width !== fmt.width || cv.height !== fmt.height) throw new Error('Dimensions d’export inattendues.');
+      downloadBlob(await canvasToPng(cv), `${exportBaseName(state, rankingData)}.png`);
+    } catch (e: any) {
+      setExportError(e?.message || 'Export impossible.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const exportJson = () => {
+    const json = buildExportJson(state, rankingData, { errors: blocking, warnings: report?.warnings || [] });
+    downloadBlob(new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' }), `${exportBaseName(state, rankingData)}.json`);
+  };
+
+  const isStats = state.module === 'stats';
+  const draft = state.drafts[state.module][format];
+  const unvalidated = isStats && NON_VALIDATED_STATS_FORMATS.includes(format);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-black text-slate-900">Social Media Studio <span className="text-orange-600">V3.18</span></h2>
+          <p className="text-sm text-slate-600">Visuels prêts à publier à partir des données réelles du site. Export PNG / JSON, aucune publication automatique.</p>
+        </div>
+        <div role="tablist" aria-label="Modules" className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+          {([['stats', 'Statistics Studio', 'Top 10 marques et modèles'], ['versus', 'Versus Studio', 'Comparatif technique']] as const).map(([key, label, sub]) => (
+            <button
+              key={key}
+              role="tab"
+              type="button"
+              aria-selected={state.module === key}
+              onClick={() => dispatch({ type: 'setModule', module: key })}
+              className={`px-3 py-1.5 rounded-lg text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${state.module === key ? 'bg-orange-600 text-white' : 'text-slate-700 hover:bg-slate-50'}`}
+            >
+              <span className="block text-sm font-bold">{label}</span>
+              <span className={`block text-[11px] ${state.module === key ? 'text-orange-100' : 'text-slate-500'}`}>{sub}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] items-start">
+        {/* Preview first on phones, right column on desktop. */}
+        <div className="order-1 lg:order-2 lg:sticky lg:top-4 space-y-3">
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-black text-slate-900">Aperçu en direct</h3>
+                <p className="text-xs text-slate-500 tabular-nums">{fmt.width} × {fmt.height} px · {fmt.ratio}</p>
+              </div>
+              <Field label="Format">
+                {(id) => (
+                  <select id={id} className={`${inputCls} w-auto`} value={format} onChange={(e) => dispatch({ type: 'setFormat', format: e.target.value as FormatKey })}>
+                    {FORMAT_ORDER.map((k) => <option key={k} value={k}>{FORMATS[k].label}</option>)}
+                  </select>
+                )}
+              </Field>
+            </div>
+            <div className="rounded-xl bg-slate-100 p-2 flex justify-center">
+              <canvas
+                ref={canvasRef}
+                width={fmt.width}
+                height={fmt.height}
+                role="img"
+                aria-label={`Aperçu ${isStats ? 'Statistics' : 'Versus'} · ${fmt.label}`}
+                className="block h-auto max-w-full shadow-sm bg-white"
+                style={{ width: 'auto', maxHeight: '72vh', aspectRatio: `${fmt.width} / ${fmt.height}` }}
+              />
+            </div>
+            <div aria-live="polite" className="space-y-1.5 text-xs">
+              {busy && <p className="flex items-center gap-1.5 text-slate-600"><Loader2 size={13} className="animate-spin" /> Préparation des données et des polices…</p>}
+              {!busy && blocking.length > 0 && (
+                <p className="flex items-start gap-1.5 text-red-700"><AlertTriangle size={14} className="shrink-0 mt-px" /> À corriger : {blocking.join(' · ')}</p>
+              )}
+              {!busy && blocking.length === 0 && (
+                <p className="flex items-start gap-1.5 text-emerald-700"><CheckCircle2 size={14} className="shrink-0 mt-px" /> Composition dans les limites calculées · données du site, à vérifier avant publication.</p>
+              )}
+              {(report?.warnings || []).map((w) => <p key={w} className="flex items-start gap-1.5 text-amber-700"><AlertTriangle size={14} className="shrink-0 mt-px" /> Attention : {w}</p>)}
+              {unvalidated && <p className="text-amber-700">Preset Statistics {fmt.label} non encore validé graphiquement : réglages généraux et Safe Zones par défaut, ajustez si besoin.</p>}
+              {exportError && <p className="text-red-700" role="alert">{exportError}</p>}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <SmallButton tone="primary" disabled={!canExport} onClick={exportPng}>
+                {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Exporter PNG
+              </SmallButton>
+              <SmallButton onClick={exportJson} disabled={busy}><FileJson size={14} /> Exporter JSON</SmallButton>
+              <SmallButton onClick={() => dispatch({ type: 'resetPreset' })} title="Remet les réglages de ce studio et de ce format aux valeurs V3.18"><RotateCcw size={13} /> Réinitialiser ce preset</SmallButton>
+              <SmallButton tone="danger" onClick={() => { if (window.confirm('Réinitialiser tous les presets, marges et options des deux studios ? Les filtres et véhicules choisis sont conservés.')) dispatch({ type: 'resetAll' }); }}>Tout réinitialiser</SmallButton>
+            </div>
+            <p className="text-[11px] text-slate-500">Safe Zones {draft.safe ? 'activées' : 'désactivées (marges manuelles)'} pour {isStats ? 'Statistics' : 'Versus'} · {fmt.label}.</p>
+          </div>
+        </div>
+
+        <div className="order-2 lg:order-1 space-y-3">
+          {isStats ? (
+            <StatsPanel
+              draft={state.drafts.stats[format]}
+              filter={state.statsFilter}
+              ranking={ranking}
+              info={report?.info || {}}
+              dispatch={dispatch}
+              onRetry={() => setRankingTick((n) => n + 1)}
+            />
+          ) : (
+            <VersusPanel
+              draft={state.drafts.versus[format]}
+              data={state.versus}
+              catalog={catalog}
+              photoStates={[versusSides[0].state, versusSides[1].state]}
+              dispatch={dispatch}
+              onRetryCatalog={() => setCatalogTick((n) => n + 1)}
+            />
+          )}
+          <CommonSections state={state} dispatch={dispatch} />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default SocialMediaStudioTab;
