@@ -9,12 +9,12 @@
  * written to the site: catalogue and analytics are read-only.
  */
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Download, FileJson, Loader2, RotateCcw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, FileJson, Loader2, RotateCcw, Undo2 } from 'lucide-react';
 import {
   BANNER_CONTROLS, FORMAT_ORDER, FORMATS, MARGIN_CONTROLS, NON_VALIDATED_STATS_FORMATS, SPEC_KEYS,
   type Banner, type FormatKey, type SpecKey,
 } from './studioConfig';
-import { createInitialState, studioReducer, type StudioState, type VehicleSide } from './studioState';
+import { createInitialState, studioReducer, type StudioAction, type StudioState, type VehicleSide } from './studioState';
 import { drawStats, drawVersus, type Ctx, type Img, type RenderReport, type VersusSideInput } from './canvasEngine';
 import { winner, type CatalogModel } from './specValues';
 import { motoScootStudioData, type StudioDataAdapter } from './studioData';
@@ -130,7 +130,19 @@ const CommonSections: React.FC<{
 /* ---------------- main ---------------- */
 
 const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = motoScootStudioData }) => {
-  const [state, dispatch] = useReducer(studioReducer, undefined, () => createInitialState());
+  const [state, applyAction] = useReducer(studioReducer, undefined, () => createInitialState());
+  /* Resets can be undone. Nothing is saved, so a slip would otherwise lose all the tuning.
+     The offer stays until the next change (no timer: everyone gets the time they need). */
+  const [undo, setUndo] = useState<{ message: string; before: StudioState } | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const dispatch = useCallback((a: StudioAction) => {
+    const s = stateRef.current;
+    if (a.type === 'resetPreset') setUndo({ message: `Preset ${s.module === 'stats' ? 'Statistics' : 'Versus'} · ${FORMATS[s.format].label} réinitialisé.`, before: s });
+    else if (a.type === 'resetAll') setUndo({ message: 'Presets, marges et options réinitialisés.', before: s });
+    else if (a.type !== 'catalogLoaded') setUndo(null); // data arriving is not a change by the admin
+    applyAction(a);
+  }, []);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { get: getImage, version: imagesVersion } = useImageCache();
   const fontsReady = useFontsReady();
@@ -415,6 +427,12 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
               <SmallButton onClick={() => dispatch({ type: 'resetPreset' })} title="Remet les réglages de ce studio et de ce format aux valeurs V3.18"><RotateCcw size={13} /> Réinitialiser ce preset</SmallButton>
               <SmallButton tone="danger" onClick={async () => { if (await confirm({ title: 'Tout réinitialiser ?', message: 'Les presets, marges et options des deux studios reviennent aux valeurs V3.18. Les filtres et les véhicules choisis sont conservés.', confirmLabel: 'Tout réinitialiser', variant: 'warning' })) dispatch({ type: 'resetAll' }); }}>Tout réinitialiser</SmallButton>
             </div>
+            {undo && (
+              <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                <span>{undo.message}</span>
+                <SmallButton onClick={() => { applyAction({ type: 'restoreState', state: undo.before }); setUndo(null); }}><Undo2 size={13} /> Annuler</SmallButton>
+              </div>
+            )}
             <p className="text-[11px] text-slate-500">Safe Zones {draft.safe ? 'activées' : 'désactivées (marges manuelles)'} pour {isStats ? 'Statistics' : 'Versus'} · {fmt.label}.</p>
           </div>
         </div>
