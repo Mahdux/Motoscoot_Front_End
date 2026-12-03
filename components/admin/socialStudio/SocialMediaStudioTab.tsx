@@ -22,6 +22,7 @@ import { buildExportJson, canvasToPng, downloadBlob, exportBaseName } from './st
 import { StatsPanel, type RankingStatus } from './StatsPanel';
 import { VersusPanel, type CatalogStatus } from './VersusPanel';
 import { Field, Section, Slider, SmallButton, Toggle, inputCls } from './StudioControls';
+import { useConfirm } from '../ConfirmDialog';
 
 const LOGO_SRC = '/social-studio/logo-m.png';
 
@@ -136,6 +137,7 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
   const [report, setReport] = useState<RenderReport | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const { confirm, dialog: confirmDialog } = useConfirm(); // same dialog as the other admin tabs
 
   /* Rankings — the latest filter wins; older answers are aborted/ignored. */
   const [ranking, setRanking] = useState<RankingStatus>({ status: 'loading' });
@@ -276,6 +278,7 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h2 className="text-xl font-black text-slate-900">Social Media Studio <span className="text-orange-600">V3.18</span></h2>
@@ -344,7 +347,7 @@ const SocialMediaStudioTab: React.FC<{ data?: StudioDataAdapter }> = ({ data = m
               </SmallButton>
               <SmallButton onClick={exportJson} disabled={busy}><FileJson size={14} /> Exporter JSON</SmallButton>
               <SmallButton onClick={() => dispatch({ type: 'resetPreset' })} title="Remet les réglages de ce studio et de ce format aux valeurs V3.18"><RotateCcw size={13} /> Réinitialiser ce preset</SmallButton>
-              <SmallButton tone="danger" onClick={() => { if (window.confirm('Réinitialiser tous les presets, marges et options des deux studios ? Les filtres et véhicules choisis sont conservés.')) dispatch({ type: 'resetAll' }); }}>Tout réinitialiser</SmallButton>
+              <SmallButton tone="danger" onClick={async () => { if (await confirm({ title: 'Tout réinitialiser ?', message: 'Les presets, marges et options des deux studios reviennent aux valeurs V3.18. Les filtres et les véhicules choisis sont conservés.', confirmLabel: 'Tout réinitialiser', variant: 'warning' })) dispatch({ type: 'resetAll' }); }}>Tout réinitialiser</SmallButton>
             </div>
             <p className="text-[11px] text-slate-500">Safe Zones {draft.safe ? 'activées' : 'désactivées (marges manuelles)'} pour {isStats ? 'Statistics' : 'Versus'} · {fmt.label}.</p>
           </div>
