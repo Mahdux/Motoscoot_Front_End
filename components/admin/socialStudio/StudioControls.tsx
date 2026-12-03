@@ -2,9 +2,8 @@
 import React, { useId } from 'react';
 import type { ControlDef } from './studioConfig';
 
-export const Section: React.FC<{ title: string; tag?: string; children: React.ReactNode }> = ({ title, tag, children }) => (
+export const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
-    {tag && <span className="inline-block text-[10px] font-black tracking-[0.16em] text-orange-700 bg-orange-50 rounded px-1.5 py-0.5">{tag}</span>}
     <h3 className="text-sm font-black text-slate-900">{title}</h3>
     {children}
   </section>

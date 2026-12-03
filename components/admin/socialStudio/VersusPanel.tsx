@@ -136,7 +136,7 @@ export const VersusPanel: React.FC<{
 
   return (
     <>
-      <Section title="01 · Véhicules" tag="VERSUS">
+      <Section title="01 · Véhicules">
         <Field label="Catégorie">
           {(id) => (
             <select id={id} className={inputCls} value={data.category} onChange={(e) => dispatch({ type: 'setVersusCategory', category: e.target.value as VersusData['category'] })}>

@@ -32,7 +32,7 @@ export const StatsPanel: React.FC<{
 
   return (
     <>
-      <Section title="01 · Statistiques" tag={`STATISTICS`}>
+      <Section title="01 · Statistiques">
         <Field label="Classement">
           {(id) => (
             <select id={id} className={inputCls} value={filter.kind} onChange={(e) => setFilter({ kind: e.target.value as StatsFilter['kind'] })}>
