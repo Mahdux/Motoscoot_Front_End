@@ -76,7 +76,7 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
         {children}
       </main>
 
-      {!hideFooter && !hideHeader && (
+      {!hideFooter && (
         <Footer 
           onNavigate={(view) => onNavigate?.(view)} 
         />

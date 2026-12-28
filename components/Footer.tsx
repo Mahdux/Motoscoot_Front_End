@@ -30,7 +30,7 @@ const FooterLink = ({ view, children, isPrimary = false, icon, className }: Reac
   </li>
 );
 
-const Footer: React.FC<FooterProps> = () => {
+const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   const socialItems = useSocialLinks();
   const LOGO_WHITE = "https://www.moto-scoot.tn/site-logo/logo-white.svg";
 
@@ -124,7 +124,17 @@ const Footer: React.FC<FooterProps> = () => {
         {/* Bottom Bar */}
         <div className="pt-10 border-t border-neutral-900 flex flex-col md:flex-row justify-between items-center gap-8 text-[12px] font-black uppercase tracking-widest text-gray-400">
           <div className="flex flex-col md:flex-row items-center gap-4 md:gap-8 text-center md:text-left">
-            <p>© {new Date().getFullYear()} Moto-Scoot.tn. Tous droits réservés.</p>
+            <p>
+              {/* The « © » opens the unlisted test page of the new home hero
+                  (utils/homePreviewUrl.ts). A button, not a link: Google follows
+                  links, and counts one on a single character as a hidden link. */}
+              <button
+                type="button"
+                aria-label="Aperçu du nouvel accueil"
+                onClick={() => onNavigate?.('home-preview')}
+                className="relative cursor-default !text-[12px] after:absolute after:-inset-4 after:content-['']"
+              >©</button> {new Date().getFullYear()} Moto-Scoot.tn. Tous droits réservés.
+            </p>
             <p className="md:border-l md:border-neutral-900 md:pl-8">
               Réalisé par <a href="https://magma-studio.tn" target="_blank" rel="noopener noreferrer" className="text-primary-600 hover:underline">magma-studio.tn</a>
             </p>

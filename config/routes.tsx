@@ -41,6 +41,7 @@ const ApiTester = lazy(() => import('../components/ApiTester'));
 const ResetPassword = lazy(() => import('../components/ResetPassword'));
 const EditListing = lazy(() => import('../components/EditListing'));
 const NotFound = lazy(() => import('../components/NotFound'));
+const HomePreview = lazy(() => import('../components/home-preview/HomePreview'));
 
 export interface RouteConfig {
   component: React.ComponentType<any>;
@@ -49,7 +50,8 @@ export interface RouteConfig {
   /**
    * Hide the public site Header on this route. Used by full-screen back-office
    * views (admin console, API tester) so they don't show the public navbar
-   * with "Déposer une annonce", search, etc. on top of the admin chrome.
+   * with "Déposer une annonce", search, etc. on top of the admin chrome, and by
+   * the test page of the new home hero, which brings its own header.
    */
   hideHeader?: boolean;
   isProtected?: boolean;
@@ -72,6 +74,8 @@ export const ROUTES: Record<ViewStateName, RouteConfig> = {
     ),
     layoutVariant: 'transparent'
   },
+  // Unlisted test page of the new home hero (/?apercu=hero): its own header.
+  'home-preview': { component: HomePreview, layoutVariant: 'transparent', hideHeader: true },
   'search': { component: SearchResults, layoutVariant: 'white' },
   'news': { component: News, layoutVariant: 'transparent' },
   'tips': { component: Tips, layoutVariant: 'transparent' },

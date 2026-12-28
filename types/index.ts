@@ -7,7 +7,9 @@ export type ViewStateName =
   | 'listing-details' | 'article-details' | 'tip-details' | 'deposit' | 'edit-listing' 
   | 'garage-details' | 'favorites' | 'dashboard' | 'dashboard-pro' 
   | 'tech-specs-brands' | 'tech-specs-models' | 'tech-specs-details' | 'scooter-125-prices'
-  | 'comparator' | 'admin' | 'api-test' | 'reset-password' | 'not-found';
+  | 'comparator' | 'admin' | 'api-test' | 'reset-password' | 'not-found'
+  /** Unlisted test page of the new home hero (/?apercu=hero). */
+  | 'home-preview';
 
 export interface NavigationParams {
   id?: number | string;
