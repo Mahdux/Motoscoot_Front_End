@@ -1,5 +1,6 @@
 import { slugify } from './slugify';
 import { seoImagePath, optimizeImageSource } from './seoImagePath';
+import { homePreviewUrl, isHomePreview } from './homePreviewUrl';
 export { slugify };
 
 // Branded fallback images (orange theme) generated for the marketplace.
@@ -198,6 +199,7 @@ export const getUrlFromState = (view: string, params: any = {}): string => {
   let path = '/';
   switch (view) {
     case 'home': path = '/'; break;
+    case 'home-preview': return homePreviewUrl(params.photo);
     case 'search': path = '/annonces'; break;
     case 'news': path = '/actualites'; break;
     case 'garages': path = '/garages'; break;
@@ -261,7 +263,7 @@ export const getStateFromUrl = (pathname: string = window.location.pathname, sea
   for (const route of ROUTE_MAP) {
     const match = normalizedPath.match(route.pattern);
     if (match) {
-      const state: any = { ...queryParams, view: route.view };
+      const state: any = { ...queryParams, view: isHomePreview(route.view, queryParams) ? 'home-preview' : route.view };
       if (match[1]) {
         if (route.view === 'tech-specs-models') {
           state.brand = match[1];
